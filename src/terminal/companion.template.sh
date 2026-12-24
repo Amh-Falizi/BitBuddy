@@ -496,7 +496,7 @@ _bitbuddy_convert() {
 # Draw a track in place, skipping frames when the terminal falls behind. Fails if it does not fit.
 _bitbuddy_play() {
   [ -n "${ZSH_VERSION:-}" ] && emulate -L ksh
-  local track=$1 moving=$2 columns=${COLUMNS:-0} lines=${LINES:-0} rows count from i start='' deadline=0 wait back='' size
+  local track=$1 moving=$2 columns=${COLUMNS:-0} lines=${LINES:-0} rows count from i start='' deadline=0 wait back='' size pad=0 padtext='' frame=''
   if [ "$columns" -le 0 ] || [ "$lines" -le 0 ]; then
     size=$(command stty size 2>/dev/null)
     lines=${size%% *}
@@ -506,6 +506,9 @@ _bitbuddy_play() {
   count=${BITBUDDY_COUNT[track]}
   from=${BITBUDDY_FIRST[track]}
   [ "${columns:-0}" -gt "${BITBUDDY_WIDTH[track]}" ] && [ "${lines:-0}" -gt $((rows + 1)) ] || return 1
+  pad=$((columns - BITBUDDY_WIDTH[track] - 1))
+  if [ "$pad" -lt 0 ]; then pad=0; fi
+  if [ "$pad" -gt 0 ]; then padtext=$(printf '%*s' "$pad" ''); fi
   [ "$BITBUDDY_COLORS" = 256 ] && _bitbuddy_convert "$track"
   [ "$rows" -gt 1 ] && back=$'\e['"$((rows - 1))A"
   if [ -n "$moving" ]; then
@@ -519,12 +522,16 @@ _bitbuddy_play() {
         wait=$((deadline - BITBUDDY_RESULT + start))
         [ "$wait" -gt 0 ] || continue
       fi
-      printf '%s' "${BITBUDDY_FRAMES[from + i]}"
+      frame=${BITBUDDY_FRAMES[from + i]}
+      if [ "$pad" -gt 0 ]; then frame=$padtext${frame//$'\n'/$'\n'$padtext}; fi
+      printf '%s' "$frame"
       command sleep "$(printf '%d.%03d' $((wait / 1000)) $((wait % 1000)))"
       printf '\r%s' "$back"
     done
   fi
-  printf '%s\n' "${BITBUDDY_FRAMES[from + count - 1]}"
+  frame=${BITBUDDY_FRAMES[from + count - 1]}
+  if [ "$pad" -gt 0 ]; then frame=$padtext${frame//$'\n'/$'\n'$padtext}; fi
+  printf '%s\n' "$frame"
 }
 
 _bitbuddy_prompt() {

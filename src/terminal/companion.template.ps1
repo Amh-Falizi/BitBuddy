@@ -387,11 +387,15 @@ ${promptTracks(encoded,rgb)}
                 $deadline = 0
                 $rewind = ""
                 if ($track.Rows -gt 1) { $rewind = "$esc[" + ($track.Rows - 1) + "A" }
+                $pad = [Math]::Max(0, $size.Width - $track.Width - 1)
+                $padText = ' ' * $pad
                 for ($i = 0; $i -lt $track.Frames.Count; $i++) {
                     $final = $i -eq ($track.Frames.Count - 1)
                     $deadline += $track.Delays[$i]
                     if (!$final -and (!$newCommand -or $clock.ElapsedMilliseconds -ge $deadline)) { continue }
-                    Write-Host -NoNewline $track.Frames[$i]
+                    $frameText = $track.Frames[$i]
+                    if ($pad -gt 0) { $frameText = $padText + $frameText.Replace([Environment]::NewLine, [Environment]::NewLine + $padText) }
+                    Write-Host -NoNewline $frameText
                     if (!$final) {
                         $wait = [int]($deadline - $clock.ElapsedMilliseconds)
                         if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
