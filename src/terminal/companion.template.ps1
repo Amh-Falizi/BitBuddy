@@ -387,8 +387,9 @@ ${promptTracks(encoded,rgb)}
                 $deadline = 0
                 $rewind = ""
                 if ($track.Rows -gt 1) { $rewind = "$esc[" + ($track.Rows - 1) + "A" }
-                $pad = [Math]::Max(0, $size.Width - $track.Width - 1)
+                $pad = [Math]::Max(0, $size.Width - $track.Width)
                 $padText = ' ' * $pad
+                Write-Host ($buddy.Name + ' > ' + $message)
                 for ($i = 0; $i -lt $track.Frames.Count; $i++) {
                     $final = $i -eq ($track.Frames.Count - 1)
                     $deadline += $track.Delays[$i]
@@ -403,7 +404,6 @@ ${promptTracks(encoded,rgb)}
                     }
                 }
                 Write-Host ""
-                Write-Host ($buddy.Name + ' > ' + $message)
                 return $normalPrompt
             }
         }

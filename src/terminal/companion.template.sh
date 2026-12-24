@@ -506,9 +506,10 @@ _bitbuddy_play() {
   count=${BITBUDDY_COUNT[track]}
   from=${BITBUDDY_FIRST[track]}
   [ "${columns:-0}" -gt "${BITBUDDY_WIDTH[track]}" ] && [ "${lines:-0}" -gt $((rows + 1)) ] || return 1
-  pad=$((columns - BITBUDDY_WIDTH[track] - 1))
+  pad=$((columns - BITBUDDY_WIDTH[track]))
   if [ "$pad" -lt 0 ]; then pad=0; fi
   if [ "$pad" -gt 0 ]; then padtext=$(printf '%*s' "$pad" ''); fi
+  if [ -n "${3:-}" ]; then printf '%s\n' "$3"; fi
   [ "$BITBUDDY_COLORS" = 256 ] && _bitbuddy_convert "$track"
   [ "$rows" -gt 1 ] && back=$'\e['"$((rows - 1))A"
   if [ -n "$moving" ]; then
@@ -616,8 +617,8 @@ _bitbuddy_prompt() {
   fi
   message="$message  [Lv.$((1 + xp / 100)) $mood | Energy $BITBUDDY_ENERGY | Joy $BITBUDDY_JOY | $((xp % 100))/100 XP]"
   [ "$BITBUDDY_UNSAVED_STEPS" -gt 0 ] && message="$message  (progress not saved yet)"
-  if [ -n "$BITBUDDY_COLORS" ] && [ "$track" != - ] && _bitbuddy_play "$track" "$fresh"; then
-    printf '%s\n' "$BITBUDDY_NAME > $message"
+  if [ -n "$BITBUDDY_COLORS" ] && [ "$track" != - ] && _bitbuddy_play "$track" "$fresh" "$BITBUDDY_NAME > $message"; then
+    :
   elif [ -n "$BITBUDDY_COLORS" ]; then
     entry=$'\e[38;2;'"${BITBUDDY_RGB}m"
     [ "$BITBUDDY_COLORS" = 256 ] && entry=$(printf '%s\n' "$entry" | LC_ALL=C command sed "$BITBUDDY_PALETTE")
