@@ -1,0 +1,4 @@
+# Keep the same line endings everywhere, so the built page always matches the source
+* text=auto eol=lf
+*.png binary
+*.gif binary

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BitBuddy v10 — Terminal pet builder</title>
+<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAApklEQVR4nGNgGAVo4P/MmP8gPGDmDRoHUOoQss0ZPA7IbYBgEg2gVP/gdQDJeOg7AA2fKncHY2L5VMsFg8YBlOKh6wAJUx0wJmQBIXWjDhj8Dvj/8cp/FEygQFrqHwnGOB2FZt7gdwCuKEB3kIKiERhj8NEdTrVygF4OQA8qQokO3SGELCYYFQPuAIJRQSYm2sJB5wAYgFWzpGKKLR40DhgFDMMdAAA+RkCwufL6XQAAAABJRU5ErkJggg==">
+<style>
+{{styles.css}}
+</style>
+<script>
+{{start-theme.js}}
+</script>
+<header>
+<div class="brand"><canvas id="logo" width="15" height="13"></canvas>BitBuddy</div>
+<div class="row">
+<button class="btn" id="theme" aria-label="Toggle dark mode"></button>
+<button class="btn" id="shuffle" aria-label="Randomize" title="Randomize" data-icon="shuffle"><span>Randomize</span></button>
+<button class="btn primary" id="export" data-icon="download">Export buddy</button>
+</div>
+</header>
+<form id="identity">
+<label>Buddy name<input id="nickname" required maxlength="22" value="Mochi" autocomplete="off"></label>
+<label>Personality<select id="personality"></select></label>
+<button class="btn primary" id="save">Save buddy</button>
+<button type="button" class="btn" id="duplicate" hidden>Save as new</button>
+<button type="button" class="btn" id="collection">My buddies</button>
+</form>
+<div id="status" role="status"></div>
+<main>
+<section id="terminal" aria-label="Terminal preview">
+<div class="titlebar"><div class="lights"><i></i><i></i><i></i></div>
+<div class="formats" role="group" aria-label="Art style">
+<button id="pixelMode" aria-pressed="true">Pixel</button>
+<button id="asciiMode" aria-pressed="false">ASCII</button>
+</div>
+<button id="expand" aria-label="Toggle fullscreen" data-icon="expand"></button></div>
+<div id="stage">
+<span id="petLabel"></span>
+<span id="mood"></span><span id="careEffect"></span>
+<canvas width="54" height="42" id="pet" aria-label="Animated buddy"></canvas>
+<pre id="ascii" hidden aria-label="Animated ASCII buddy"></pre>
+</div>
+<div id="caption"><b id="speaker"></b> <span id="saying"></span></div>
+<div id="care" aria-label="Buddy care">
+<div id="meters">
+<div style="--fill:#ffbd63"><label for="energy">Energy <span id="energyValue"></span></label><progress id="energy" max="100"></progress></div>
+<div style="--fill:#ff8fb2"><label for="happiness">Happiness <span id="happinessValue"></span></label><progress id="happiness" max="100"></progress></div>
+<div style="--fill:#87e4ca"><label for="xp"><span id="level"></span><span id="xpValue"></span></label><progress id="xp" max="100"></progress></div>
+</div>
+<div id="actions">
+<button id="feed" data-icon="apple" style="--fill:#ffbd63">Feed</button>
+<button id="petBuddy" data-icon="heart" style="--fill:#ff8fb2">Pet</button>
+<button id="playBuddy" data-icon="ball" style="--fill:#87e4ca">Play</button>
+</div>
+<div id="careNote"><span id="careFeedback" role="status"></span><button id="openBadges">Achievements</button><button id="fromTerminal">Import XP</button></div>
+</div>
+<div class="playbar">
+<button id="pause" aria-label="Pause"></button>
+<select id="motion" aria-label="Animation"><option>Idle</option><option>Bounce</option><option>Dance</option><option>Sleep</option><option id="custom" disabled>Custom</option></select>
+<label for="speed">Speed</label>
+<select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+</div>
+</section>
+<section class="editor">
+<div class="row"><h1>Customize</h1><button id="editFrames">Edit frames</button><button id="reset" data-icon="reset">Reset</button></div>
+<nav aria-label="Parts"><button data-icon="body">Body</button><button data-icon="face">Face</button><button data-icon="hat">Wardrobe</button></nav>
+<div id="looks" class="formats" role="group" aria-label="Evolution"><button></button><button></button><button></button></div>
+<div id="drawBar"><button id="drawPet">+ Draw your own pet</button><button id="useDrawing" hidden>Use drawing</button></div>
+<div id="wardrobeBar" hidden><select id="category" aria-label="Accessory category"></select><button id="rewards">Level rewards</button></div>
+<div id="picker">
+<input type="search" id="searchPets" placeholder="Search pets" aria-label="Search by pet or family">
+<select id="family" aria-label="Pet family"><option value="">All</option></select>
+<button id="prevPets" aria-label="Previous pets">←</button><span id="pageNumber" aria-live="polite"></span><button id="nextPets" aria-label="Next pets">→</button>
+</div>
+<div id="choices"></div>
+<div class="colors"><div class="row"><strong id="colorTitle">Body color</strong><div class="row"><span id="hex"></span><input hidden id="dye" type="color" aria-label="Custom accessory color"></div></div><div id="palette"></div><small id="outfitHint" hidden></small></div>
+</section>
+</main>
+<footer><span data-icon="terminal">PowerShell · Bash · Zsh</span><button id="help" data-icon="help">How to run</button></footer>
+<dialog id="rewardGuide">
+<div class="row"><h2>Level rewards</h2><button id="closeRewards" aria-label="Close rewards" data-icon="close"></button></div>
+<p id="rewardLevel"></p><div id="rewardList"></div>
+</dialog>
+<dialog id="badgeGuide" aria-labelledby="badgeTitle">
+<div class="row"><h2 id="badgeTitle">Achievements</h2><button id="closeBadges" aria-label="Close achievements" data-icon="close"></button></div>
+<p id="badgeCount"></p><div id="badgeList"></div>
+</dialog>
+<dialog id="studio" aria-labelledby="studioTitle">
+<div class="row"><h2 id="studioTitle">Animation studio</h2><button id="cancelFrames">Cancel</button></div>
+<div class="formats" id="designModes" hidden><button id="designPixel">Pixel</button><button id="designAscii">ASCII</button></div>
+<div class="workspace">
+<div id="drawing">
+<canvas id="sheet" width="54" height="42" aria-label="Pixel drawing area"></canvas>
+<textarea id="letters" wrap="off" spellcheck="false" aria-label="ASCII frame"></textarea>
+</div>
+<div>
+<div class="row animationOnly"><strong id="position"></strong><button id="playLoop" class="btn">Play loop</button></div>
+<div id="designPreview" hidden>
+<canvas id="sampleArt" width="54" height="42" aria-label="Pixel pet preview"></canvas>
+<pre id="sampleText" aria-label="ASCII pet preview"></pre>
+<p id="designTip"></p>
+</div>
+<div id="brushes">
+<small>Draw on the grid. Right-click to erase.</small>
+<div class="tools"><input type="color" id="paint" aria-label="Brush color"><button class="btn" id="erase">Eraser</button><button class="btn" id="pick">Pick color</button></div>
+<label><input type="checkbox" id="grid" checked> Grid</label>
+<div id="designBrush" hidden>
+<div id="inkPalette"></div>
+<div class="tools"><label>Brush <select id="brushSize"><option value="1">1 px</option><option value="2">2 px</option><option value="3">3 px</option></select></label>
+<label><input type="checkbox" id="mirror"> Mirror</label></div>
+</div>
+</div>
+<small id="textHint">Type up to 25 characters per line and 14 lines. Use spaces to position your art.</small>
+<div class="tools animationOnly"><label>Duration <input type="number" id="duration" min="40" max="10000" step="10"> ms</label></div>
+<div class="tools animationOnly"><button class="btn" id="duplicateFrame">Duplicate</button><button class="btn" id="blank">+ Blank</button><button class="btn" id="pose">+ Buddy</button></div>
+<div class="tools animationOnly"><button class="btn" id="earlier" aria-label="Move earlier">←</button><button class="btn" id="later" aria-label="Move later">→</button><button class="btn" id="deleteFrame">Delete</button></div>
+<div class="tools"><button class="btn" id="undoFrame">Undo</button><button class="btn" id="redoArt" hidden>Redo</button><button class="btn" id="clearArt" hidden>Clear</button></div>
+<small id="studioNote" role="status"></small>
+</div>
+</div>
+<div id="timeline" aria-label="Frames"></div>
+<div class="row"><small id="studioHelp">Save your buddy after applying to keep the loop.</small><button class="btn primary" id="applyFrames">Apply loop</button></div>
+</dialog>
+<dialog id="transfer">
+<div class="row"><h2>Import terminal progress</h2><button id="cancelTransfer" aria-label="Close" data-icon="close"></button></div>
+<p>Run <code>Get-BuddyProgress</code> in PowerShell, or <code>buddy progress</code> in Bash or Zsh, and paste the code here. One code covers every session since your last import.</p>
+<input id="progressCode" aria-label="Progress code" placeholder="BB7:…" autocomplete="off">
+<div id="transferMessage" role="status"></div>
+<button class="btn primary" id="importProgress">Import progress</button>
+</dialog>
+<dialog id="library">
+<div class="row"><h2>My buddies</h2><button id="dismiss" aria-label="Close collection" data-icon="close"></button></div>
+<p>Saved in this browser for this file. Select a buddy to edit it. Back up all saves every buddy to one file, and Import buddy opens that file too.</p>
+<div class="row" id="libraryActions">
+<button class="btn" id="create">New buddy</button>
+<button class="btn primary" id="importBuddy">Import buddy</button>
+<button class="btn" id="backup">Back up all</button>
+</div>
+<input type="file" id="buddyFile" accept=".json,.bitbuddy,application/json" hidden>
+<p id="libraryNotice" role="status"></p>
+<div id="entries"></div>
+</dialog>
+<dialog id="exchange" aria-labelledby="exchangeTitle">
+<div class="row"><h2 id="exchangeTitle">Share buddy</h2><button id="closeExchange" aria-label="Close preview" data-icon="close"></button></div>
+<div id="cardStage">
+<canvas id="cardPixel" width="54" height="42" aria-label="Buddy preview"></canvas>
+<pre id="cardAscii" hidden></pre>
+<div class="formats" role="group" aria-label="Preview style"><button id="showPixel">Pixel</button><button id="showAscii">ASCII</button></div>
+</div>
+<h3 id="cardName"></h3>
+<div id="cardDetails"></div>
+<p id="cardInstructions"></p>
+<p role="status" id="exchangeNotice"></p>
+<button class="btn primary" id="addBuddy">Add to My buddies</button>
+<button class="btn primary" id="downloadBuddy" data-icon="download">Download buddy file</button>
+<button class="btn" id="sendBuddy">Share via device</button>
+</dialog>
+<dialog id="picture" aria-labelledby="pictureTitle">
+<div class="row"><h2 id="pictureTitle">Save picture</h2><button id="closePicture" aria-label="Close picture" data-icon="close"></button></div>
+<div class="formats" role="group" aria-label="Picture type"><button id="stillType">Picture</button><button id="gifType">Animated GIF</button></div>
+<canvas id="pictureView" width="432" height="336" aria-label="Picture preview"></canvas>
+<div class="row" id="pictureOptions">
+<label>Size <select id="pictureSize"><option value="4">Small · 216 × 168</option><option selected value="8">Medium · 432 × 336</option><option value="16">Large · 864 × 672</option></select></label>
+<label>Background <select id="pictureBack"><option value="#1C1E30">Dark</option><option value="#FFFEFA">Light</option><option value="">Transparent</option></select></label>
+</div>
+<p id="pictureNote" role="status"></p>
+<button class="btn primary" id="savePicture" data-icon="download"><span></span></button>
+</dialog>
+<dialog id="guide">
+<div class="row"><h2>Export buddy</h2><button id="close" aria-label="Close" data-icon="close"></button></div>
+<button class="btn primary" id="shareCurrent">Share buddy file</button>
+<button class="btn" id="openPicture">Save picture or GIF</button>
+<div class="formats" role="group" aria-label="Terminal">
+<button id="usePowerShell" aria-pressed="true">PowerShell</button>
+<button id="useShell" aria-pressed="false">Bash and Zsh</button>
+</div>
+<div class="formats" role="group" aria-label="Export type">
+<button id="companion" aria-pressed="true">Prompt buddy</button>
+<button id="standalone" aria-pressed="false">Animation</button>
+</div>
+<div id="demo">
+<div class="row" id="examples"><button>Success</button><button>Error</button><button>Slow</button><button>Streak</button><button>Commit</button><button>Tests pass</button><button>Tests fail</button><button>Welcome back</button></div>
+<pre id="reactionDemo"><canvas hidden id="reactionCanvas" width="54" height="42"></canvas><span id="reactionArt"></span><span id="reactionLine"></span></pre>
+<div class="row" id="reactionTools"><button id="editReaction"></button><button id="resetReaction">Use default</button></div>
+<small id="reactionInfo"></small>
+<p id="saveReminder">Save this buddy before exporting so you can import terminal progress later.</p>
+<div id="powerShellHelp">
+<p>Copy and paste into PowerShell to have your buddy react above each new prompt. It notices git commits, test runs and when you return after 30 minutes away. Run <code>Stop-BitBuddy</code> or close the session to stop.</p>
+<p>Run <code>Install-BitBuddy</code> to start your buddy with every new PowerShell window. It adds a small marked block to your PowerShell profile. <code>Uninstall-BitBuddy</code> removes it.</p>
+<p>Earn XP as you work. Run <code>Invoke-BuddyCare Feed</code>, <code>Invoke-BuddyCare Pet</code> or <code>Invoke-BuddyCare Play</code>. Progress is kept in the <code>.bitbuddy</code> folder in your home folder. To bring it back here, run <code>Get-BuddyProgress</code> and paste the code into <b>Import XP</b>.</p>
+</div>
+<div id="shellHelp" hidden>
+<p>Download the file, then run the command below in Bash or Zsh. Your buddy reacts above each new prompt and notices git commits, test runs and when you return after 30 minutes away. Run <code>buddy stop</code> or close the window to stop.</p>
+<p>Run <code>buddy install</code> to start your buddy with every new window. It adds a small marked block to your shell's startup file. <code>buddy uninstall</code> removes it.</p>
+<p>Earn XP as you work. Run <code>buddy feed</code>, <code>buddy pet</code> or <code>buddy play</code>. Progress is kept in the <code>.bitbuddy</code> folder in your home folder. To bring it back here, run <code>buddy progress</code> and paste the code into <b>Import XP</b>.</p>
+</div>
+</div>
+<p id="animationInfo" hidden><span id="animationStart"></span> Press <b>Ctrl+C</b> to stop.</p>
+<button class="btn primary" id="copy">Copy PowerShell companion</button>
+<p id="runHelp"><span id="runBefore"></span> <code id="runFile"></code> <span id="runAfter"></span></p>
+<button class="btn" id="download" data-icon="download"><span id="downloadLabel"></span></button>
+<button class="btn" id="copyText" hidden>Copy ASCII art</button>
+</dialog>
+<script>
+{{scripts}}
+</script>
+</html>
