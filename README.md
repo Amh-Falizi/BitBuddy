@@ -34,3 +34,8 @@ The scripts share one scope and load in the order listed at the top of `build.js
 
 Each new buddy is one file in `src/art/pets/`. Add it to the end of the pets in `build.js`, after `art/pets.js`.
 Never reorder or remove buddies once they are released: their position is the number stored in people's saves.
+
+## License
+
+Copyright (c) 2026 Amh-Falizi. BitBuddy is free for personal and other noncommercial use under the
+[PolyForm Strict License 1.0.0](LICENSE.md). You may not sell it, change it or share copies without permission.
