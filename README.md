@@ -15,9 +15,11 @@ Design, evolve, or draw your own companion in the browser, then export it straig
 
 👉 **[Try BitBuddy Live](https://amh-falizi.github.io/BitBuddy/)** · Or download [`BitBuddy.html`](BitBuddy.html) and open it locally in any browser.
 
-<img width="864" height="672" alt="Mochi" src="https://github.com/user-attachments/assets/ce9d2d3a-587f-4d42-a10c-b2b42d34ba41" />
 
-<img width="864" height="672" alt="Mochi (1)" src="https://github.com/user-attachments/assets/89ef7e99-abcb-4802-91ff-10f543909ac4" />
+<img width="216" height="168" alt="Mochi" src="https://github.com/user-attachments/assets/0f7cbc0c-43fa-47ef-bca8-01b193c4ea78" />
+
+
+<img width="216" height="168" alt="Mochi (1)" src="https://github.com/user-attachments/assets/cd3c44cd-a2c6-4d2f-963e-2659659bdd61" />
 
 ---
 
