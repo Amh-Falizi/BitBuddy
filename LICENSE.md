@@ -1,6 +1,12 @@
 Copyright (c) 2026 Amh-Falizi
 
-BitBuddy is licensed under the PolyForm Strict License 1.0.0, below.
+BitBuddy is licensed under the PolyForm Strict License 1.0.0, below, with this additional permission:
+
+## Additional permission: sharing buddies
+
+You may share the files that BitBuddy exports for a buddy, for any noncommercial purpose. These are buddy files, pictures, GIFs, and the PowerShell, Bash and Zsh scripts. Anyone who receives them may use them and share them in the same way. This includes the BitBuddy code inside those scripts, but only as part of an exported buddy. It does not cover the BitBuddy app or its source code.
+
+---
 
 # PolyForm Strict License 1.0.0
 

@@ -39,3 +39,6 @@ Never reorder or remove buddies once they are released: their position is the nu
 
 Copyright (c) 2026 Amh-Falizi. BitBuddy is free for personal and other noncommercial use under the
 [PolyForm Strict License 1.0.0](LICENSE.md). You may not sell it, change it or share copies without permission.
+
+**You can share your buddies.** Buddy files, pictures, GIFs and exported terminal scripts may be passed on freely for
+noncommercial use. This does not include the BitBuddy app itself. The exact wording is at the top of the license.
