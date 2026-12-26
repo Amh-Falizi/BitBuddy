@@ -123,6 +123,9 @@ class Window:
         text = '\n'.join(lines)
         assert not wrapped, 'the buddy wrapped:\n' + text
         assert 'Lv.' in text, 'the buddy is missing after ' + command + ':\n' + text
+        assert not re.search('\ufffd', text), 'broken characters:\n' + text
+        if '│' in text:
+            for edge in (r'╭─+╮', r'╰─+╯'): assert re.search(edge, text), 'the bubble is broken:\n' + text
         bubble = [line[line.index('│') + 1:line.rindex('├' if '├' in line else '│')].strip() for line in lines if '│' in line]
         return ' '.join(bubble)
 

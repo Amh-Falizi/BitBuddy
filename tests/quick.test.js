@@ -63,6 +63,12 @@ test('every buddy exports in every size, style and stage', () => {
   }
 })
 
+test('shell variables next to special characters have braces', () => {
+  // Bash on a Mac reads the first byte of a character such as ╭ as part of the name before it.
+  const app = loadApp()
+  for (const script of [app('shellCompanion()'), app('shellAnimation()')]) assert.doesNotMatch(script, /\$\w+[^\x00-\x7f]/)
+})
+
 test('every hat fits the small size', () => {
   const app = loadApp()
   app("terminalSize='small';stats.xp=100000")

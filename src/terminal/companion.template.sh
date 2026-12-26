@@ -596,7 +596,8 @@ _bitbuddy_play() {
   bar=${bar// /─}
   at=$'\e['"$((edge - wide - 4))G"
   for ((i = tall + 1; i < total; i++)); do printf '\n'; done
-  [ "$tall" -gt 0 ] && printf '%s\n' "$at$BITBUDDY_TINT╭$bar╮$plain"
+  # Names next to box characters need braces: Bash on a Mac reads the character as part of the name.
+  [ "$tall" -gt 0 ] && printf '%s\n' "$at${BITBUDDY_TINT}╭${bar}╮$plain"
   size=$((edge - size))
   for ((i = 0; i < tall - 2; i++)); do
     text=${BITBUDDY_LINES[i]}
@@ -604,7 +605,7 @@ _bitbuddy_play() {
     # The tail points at the buddy from the last line.
     if [ $((i + 1)) -eq "${#BITBUDDY_LINES[@]}" ]; then printf '├─%s\n' "$plain"; else printf '│%s\n' "$plain"; fi
   done
-  [ "$tall" -gt 0 ] && printf '%s\n' "$at$BITBUDDY_TINT╰$bar╯$plain"
+  [ "$tall" -gt 0 ] && printf '%s\n' "$at${BITBUDDY_TINT}╰${bar}╯$plain"
   printf '\e[%dG\e[2m%s\e[0m\r' "$size" "$info"
   # The buddy stands on the same line as the status.
   [ "$rows" -gt 1 ] && up=$'\e['"$((rows - 1))A"
