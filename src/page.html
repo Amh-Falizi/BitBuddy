@@ -19,6 +19,7 @@
 <button class="btn primary" id="export" data-icon="download">Export buddy</button>
 </div>
 </header>
+<p id="intro">Like Claude Code's buddy, but you design it, and it lives in your normal PowerShell, Bash or Zsh prompt. <span>Customize it, then hit <b>Export buddy</b> to put it in your terminal.</span></p>
 <form id="identity">
 <label>Buddy name<input id="nickname" required maxlength="22" value="Mochi" autocomplete="off"></label>
 <label>Personality<select id="personality"></select></label>
@@ -77,7 +78,7 @@
 <div class="colors"><div class="row"><strong id="colorTitle">Body color</strong><div class="row"><span id="hex"></span><input hidden id="dye" type="color" aria-label="Custom accessory color"></div></div><div id="palette"></div><small id="outfitHint" hidden></small></div>
 </section>
 </main>
-<footer><span data-icon="terminal">PowerShell · Bash · Zsh</span><button id="help" data-icon="help">How to run</button></footer>
+<footer><span data-icon="terminal">PowerShell · Bash · Zsh</span><span>Not affiliated with Anthropic</span><button id="help" data-icon="help">How to run</button></footer>
 <dialog id="rewardGuide">
 <div class="row"><h2>Level rewards</h2><button id="closeRewards" aria-label="Close rewards" data-icon="close"></button></div>
 <p id="rewardLevel"></p><div id="rewardList"></div>
@@ -169,8 +170,6 @@
 </dialog>
 <dialog id="guide">
 <div class="row"><h2>Export buddy</h2><button id="close" aria-label="Close" data-icon="close"></button></div>
-<button class="btn primary" id="shareCurrent">Share buddy file</button>
-<button class="btn" id="openPicture">Save picture or GIF</button>
 <div class="formats" role="group" aria-label="Terminal">
 <button id="usePowerShell" aria-pressed="true">PowerShell</button>
 <button id="useShell" aria-pressed="false">Bash and Zsh</button>
@@ -186,23 +185,49 @@
 <div id="reactionDemo"><div id="reactionScene"><div id="reactionSide"><span id="reactionLine"></span><small id="reactionStatus"></small></div><canvas id="reactionCanvas"></canvas><pre id="reactionArt" hidden></pre></div><span id="reactionPrompt"></span></div>
 <div class="row" id="reactionTools"><button id="editReaction"></button><button id="resetReaction">Use default</button></div>
 <small id="reactionInfo"></small>
-<p id="saveReminder">Save this buddy before exporting so you can import terminal progress later.</p>
-<div id="powerShellHelp">
-<p>Copy and paste into PowerShell to have your buddy react above each new prompt. It notices git commits, test runs and when you return after 30 minutes away. Run <code>Stop-BitBuddy</code> or close the session to stop.</p>
-<p>Run <code>Install-BitBuddy</code> to start your buddy with every new PowerShell window. It adds a small marked block to your PowerShell profile. <code>Uninstall-BitBuddy</code> removes it.</p>
-<p>Earn XP as you work. Run <code>Invoke-BuddyCare Feed</code>, <code>Invoke-BuddyCare Pet</code> or <code>Invoke-BuddyCare Play</code>. Progress is kept in the <code>.bitbuddy</code> folder in your home folder. To bring it back here, run <code>Get-BuddyProgress</code> and paste the code into <b>Import XP</b>.</p>
 </div>
-<div id="shellHelp" hidden>
-<p>Download the file, then run the command below in Bash or Zsh. Your buddy reacts above each new prompt and notices git commits, test runs and when you return after 30 minutes away. Run <code>buddy stop</code> or close the window to stop.</p>
-<p>Run <code>buddy install</code> to start your buddy with every new window. It adds a small marked block to your shell's startup file. <code>buddy uninstall</code> removes it.</p>
-<p>Earn XP as you work. Run <code>buddy feed</code>, <code>buddy pet</code> or <code>buddy play</code>. Progress is kept in the <code>.bitbuddy</code> folder in your home folder. To bring it back here, run <code>buddy progress</code> and paste the code into <b>Import XP</b>.</p>
-</div>
+<div id="companionSteps">
+<ol id="powerShellSteps">
+<li>Copy the script, paste it into PowerShell and press Enter.</li>
+<li>Run <code>Install-BitBuddy</code> to keep your buddy in every new window.</li>
+<li>Changed your mind? <code>Uninstall-BitBuddy</code> removes it.</li>
+</ol>
+<ol id="shellSteps" hidden>
+<li>Download the file, then run the command below it.</li>
+<li>Run <code>buddy install</code> to keep your buddy in every new window.</li>
+<li>Changed your mind? <code>buddy uninstall</code> removes it.</li>
+</ol>
+<p id="saveReminder">Save this buddy first if you want to bring its terminal XP back here later.</p>
 </div>
 <p id="animationInfo" hidden><span id="animationStart"></span> Press <b>Ctrl+C</b> to stop.</p>
+<div id="getScript">
 <button class="btn primary" id="copy">Copy PowerShell companion</button>
-<p id="runHelp"><span id="runBefore"></span> <code id="runFile"></code> <span id="runAfter"></span></p>
+</div>
+<p id="trust">Runs only on your computer and sends nothing. It is a plain script you can read first.</p>
+<details id="more">
+<summary>More</summary>
+<div id="fileScript">
 <button class="btn" id="download" data-icon="download"><span id="downloadLabel"></span></button>
+<p id="runHelp"><span id="runBefore"></span> <code id="runFile"></code> <span id="runAfter"></span></p>
+</div>
+<div id="powerShellHelp">
+<p><b>Reactions.</b> Your buddy notices errors, slow commands, git commits, test runs and when you return after 30 minutes away. <code>Stop-BitBuddy</code> stops it in this window.</p>
+<p><b>Install.</b> This adds a small marked block to your PowerShell profile. Uninstalling takes it out again.</p>
+<p><b>XP.</b> Earn it as you work, or run <code>Invoke-BuddyCare Feed</code>, <code>Pet</code> or <code>Play</code>. Progress is kept in the <code>.bitbuddy</code> folder in your home folder. To bring it back here, run <code>Get-BuddyProgress</code> and paste the code into <b>Import XP</b>.</p>
+</div>
+<div id="shellHelp" hidden>
+<p><b>Reactions.</b> Your buddy notices errors, slow commands, git commits, test runs and when you return after 30 minutes away. <code>buddy stop</code> stops it in this window.</p>
+<p><b>Install.</b> This adds a small marked block to your shell's startup file. Uninstalling takes it out again.</p>
+<p><b>XP.</b> Earn it as you work, or run <code>buddy feed</code>, <code>buddy pet</code> or <code>buddy play</code>. Progress is kept in the <code>.bitbuddy</code> folder in your home folder. To bring it back here, run <code>buddy progress</code> and paste the code into <b>Import XP</b>.</p>
+</div>
+<p><b>The script.</b> The long blocks of letters in it are your buddy's artwork and messages.</p>
+</details>
+<h3>Share it another way</h3>
+<div class="row" id="shareWays">
+<button class="btn" id="shareCurrent">Share buddy file</button>
+<button class="btn" id="openPicture">Save picture or GIF</button>
 <button class="btn" id="copyText" hidden>Copy ASCII art</button>
+</div>
 </dialog>
 <script>
 {{scripts}}

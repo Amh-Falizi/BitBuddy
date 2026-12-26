@@ -86,15 +86,21 @@ function exportMode(companion){
  get('animationInfo').hidden=companion
  get('usePowerShell').setAttribute('aria-pressed',!shellMode)
  get('useShell').setAttribute('aria-pressed',shellMode)
- get('powerShellHelp').hidden=shellMode
- get('shellHelp').hidden=!shellMode
+ get('companionSteps').hidden=!companion
+ get('powerShellSteps').hidden=shellMode
+ get('shellSteps').hidden=!shellMode
+ get('powerShellHelp').hidden=!companion||shellMode
+ get('shellHelp').hidden=!companion||!shellMode
  get('animationStart').textContent=shellMode?'Download the file, then run the command below to play the animation.':'Paste into PowerShell to play the animation.'
  get('runBefore').textContent=shellMode?'Run':'Or run'
  get('runFile').textContent=shellMode?shellCommand():'.\\'+exportName()
- get('runAfter').textContent=shellMode?'(change the folder if you saved it somewhere else).':'in the download folder using Windows Terminal.'
+ get('runAfter').textContent=shellMode?'(change the folder if you saved it elsewhere).':'in the download folder using Windows Terminal.'
  get('downloadLabel').textContent='Download '+exportName()
  get('copy').textContent=shellMode?'Copy command':companion?'Copy PowerShell companion':'Copy PowerShell animation'
  // Bash and Zsh need the file first. A script this long is not safe to paste there.
+ const file=[get('download'),get('runHelp')]
+ if(shellMode)get('getScript').prepend(...file)
+ else get('fileScript').prepend(...file)
  get('download').classList.toggle('primary',shellMode)
  get('copy').classList.toggle('primary',!shellMode)
  showReaction(0)
