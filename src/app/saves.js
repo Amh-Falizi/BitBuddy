@@ -1,8 +1,11 @@
 const storagePrefix='bitbuddy.v2.'
 let currentId=null
+// How big the buddy is in the terminal.
+const terminalSizes=['small','medium','large']
+let terminalSize='small'
 function snapshot(){
  return JSON.stringify({name:buddyName(),personality:personality.value,parts:state,
-   ascii:asciiMode,motion:motion.value,speed:speed.value,look,loops,outfit,dyes,artwork})
+   ascii:asciiMode,motion:motion.value,speed:speed.value,look,size:terminalSize,loops,outfit,dyes,artwork})
 }
 function checkOutfit(buddy,progress){
  const level=levelOf(progress)
@@ -135,6 +138,7 @@ function openBuddy(id,buddy){
  outfit={...buddy.outfit}
  dyes={...buddy.dyes}
  look=buddy.look||0
+ terminalSize=terminalSizes.includes(buddy.size)?buddy.size:'small'
  slot='Headwear'
  revealPet()
  loops=buddy.loops||{}
@@ -199,11 +203,11 @@ const packBuddy=buddy=>mapPixels(buddy,packPixel)
 const unpackBuddy=buddy=>mapPixels(buddy,unpackPixel)
 // Portable buddy files contain only design data and current care values.
 function portableBuddy(buddy){
- const {name,personality,parts,ascii,motion,speed,look=0,loops={},outfit={},dyes={},artwork=null}=buddy
+ const {name,personality,parts,ascii,motion,speed,look=0,size='small',loops={},outfit={},dyes={},artwork=null}=buddy
  const {xp,energy,happiness,counts,badges}=rested(buddy.stats)
  const style=(parts[0]===customBody?'drawn-':'')+(ascii?'ascii':'pixel')
  return {format:'BitBuddy',version:1,buddy:{
-   name,personality,parts,ascii,motion:motion==='Custom'&&!loops[style]?'Idle':motion,speed,look,loops,outfit,dyes,artwork,stats:{xp,energy,happiness,counts:validCounts(counts),badges:validBadges(badges)}
+   name,personality,parts,ascii,motion:motion==='Custom'&&!loops[style]?'Idle':motion,speed,look,size,loops,outfit,dyes,artwork,stats:{xp,energy,happiness,counts:validCounts(counts),badges:validBadges(badges)}
  }}
 }
 function fileStem(name){
@@ -287,7 +291,7 @@ function readBuddyFile(text){
  const style=(b.parts[0]===customBody?'drawn-':'')+(b.ascii?'ascii':'pixel')
  return {name:b.name.trim(),personality:b.personality,parts:b.parts,ascii:b.ascii,
    motion:b.motion==='Custom'&&!animations[style]?'Idle':b.motion,
-   speed:b.speed,look:[1,2].includes(b.look)?b.look:0,loops:animations,outfit:b.outfit,dyes:b.dyes,artwork:art,stats:progress}
+   speed:b.speed,look:[1,2].includes(b.look)?b.look:0,size:terminalSizes.includes(b.size)?b.size:'small',loops:animations,outfit:b.outfit,dyes:b.dyes,artwork:art,stats:progress}
 }
 // Check a buddy from a draft or backup, keeping the identity that links it to the terminal.
 function storedBuddy(value){

@@ -50,10 +50,22 @@ function signatureFrames(count=8,pose=currentPose(),mode='reaction'){
  const context=canvas.getContext('2d',{willReadFrequently:true})
  return Array.from({length:count},(_,i)=>{
    const action=pose[0]===customBody&&count>1?1:0
-   if(asciiMode)return {...asciiFrame(i,action,pose),ms:95}
-   draw(canvas,pose,i,action,mode)
-   const bytes=context.getImageData(0,0,54,42).data
-   return {art:btoa(String.fromCharCode(...bytes)),ms:95}
+   if(asciiMode)return {...asciiFrame(i,action,pose),ms:95,trim:mode==='terminal'&&pose[0]!==customBody}
+   const paint=()=>{
+     draw(canvas,pose,i,action,mode)
+     return context.getImageData(0,0,54,42).data
+   }
+   if(mode!=='terminal')return {art:btoa(String.fromCharCode(...paint())),ms:95}
+   const whole=paint()
+   faceParts=[]
+   const bytes=paint(),parts=faceParts
+   faceParts=null
+   // Glasses and other items on top hide the parts under them.
+   const face=parts.filter(part=>part.rows.some((row,y)=>row.some((color,x)=>{
+     const at=((part.top+2*y)*54+part.left+x)*4
+     return color&&hexColor(longHex(color)).every((value,k)=>value===whole[at+k])
+   })))
+   return {art:btoa(String.fromCharCode(...bytes)),face,ms:95}
  })
 }
 function reactionLoop(index,mode){
@@ -66,7 +78,7 @@ function reactionLoop(index,mode){
 // Crop every frame to the same bounds so motion stays aligned beside the speech bubble.
 function promptFrames(loop){
  if(!asciiMode){
-   const {frames,width,rows}=smallFrames(loop.map(frame=>Uint8Array.from(atob(frame.art),char=>char.charCodeAt(0))))
+   const {frames,width,rows}=smallFrames(loop.map(frame=>({bytes:Uint8Array.from(atob(frame.art),char=>char.charCodeAt(0)),face:frame.face})))
    return {frames:frames.map(smallText),cells:frames,width,rows}
  }
  let left=25,right=-1,top=14,bottom=-1
@@ -79,6 +91,8 @@ function promptFrames(loop){
    })
  }
  if(right<0)left=right=top=bottom=0
+ // Letters cannot shrink, so tall decorations on built-in buddies lose their top.
+ if(terminalSize==='small'&&loop.every(frame=>frame.trim))top=Math.max(top,bottom+1-smallLimit())
  const width=right-left+1,rows=bottom-top+1
  return {frames:loop.map(frame=>terminalText(frame,left,top,width,rows)),left,top,width,rows}
 }
@@ -89,7 +103,7 @@ function promptTiming(loop){
 }
 // The loop for each reaction, starting with the resting pose.
 function promptLoops(){
- return Array.from({length:examples.length+1},(_,i)=>i===0?(customLoop()||signatureFrames(1,currentPose(),'terminal')):reactionLoop(i-1,'terminal'))
+ return Array.from({length:examples.length+1},(_,i)=>i===0?(customLoop()||signatureFrames(1,currentPose(),terminalMode())):reactionLoop(i-1,terminalMode()))
 }
 function promptTracks(encoded){
  const tracks=new Map()

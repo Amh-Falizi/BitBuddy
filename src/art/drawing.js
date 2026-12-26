@@ -109,6 +109,8 @@ function separate(target,layer,color){
  }
  target.drawImage(layer.canvas,0,0)
 }
+// The terminal face is drawn after shrinking, so draw() can list its parts instead of painting them.
+let faceParts=null
 function draw(canvas,[body,face,hat,color,stage=1],frame,action,mode='preview',items=outfit,palette=dyes,art=artwork){
  const worn=category=>equipped(category,hat,items)
  let ctx=canvas.getContext('2d')
@@ -143,6 +145,10 @@ function draw(canvas,[body,face,hat,color,stage=1],frame,action,mode='preview',i
  // Each letter covers one pixel across and two down, in step with the terminal's rows.
  function stampSmall(a,b,rows,palette){
    const top=2*Math.ceil((y+b)/2)-y
+   if(faceParts){
+     faceParts.push({left:x+a,top:y+top,rows:rows.map(row=>Array.from(row,key=>palette[key]||null))})
+     return
+   }
    rows.forEach((row,j)=>[...row].forEach((key,i)=>{
      if(palette[key])box(a+i,top+2*j,1,2,palette[key])
    }))
