@@ -17,12 +17,6 @@ Design, evolve, or draw your own companion in the browser, then export it straig
   <img width="808" alt="Mochi the cat reacting in a Bash terminal as a test fails, gets fixed, passes and is committed" src="pictures/terminal-demo.gif" />
 </p>
 
-<p align="center">
-  <img width="216" height="168" alt="Mochi" src="https://github.com/user-attachments/assets/0f7cbc0c-43fa-47ef-bca8-01b193c4ea78" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img width="216" height="168" alt="Mochi (evolved)" src="https://github.com/user-attachments/assets/cd3c44cd-a2c6-4d2f-963e-2659659bdd61" />
-</p>
-
 ## Why BitBuddy?
 
 * **No setup or runtime bloat:** Exports a plain, readable shell script for **PowerShell**, **Bash** (including macOS Bash 3.2), and **Zsh**. No `npm`, Python, background daemon, or account required.
@@ -30,6 +24,14 @@ Design, evolve, or draw your own companion in the browser, then export it straig
 * **Full creative studio:** Pick from **30 built-in species** (or draw your own in Pixel or ASCII mode), customize colors, personalities, hats, capes, and accessories, and animate frames.
 * **Evolutions & two-way care:** Feed, pet, and play with your buddy in the terminal, sync XP back into the browser app, and unlock **Stage 2 (Lv 6)** and **Stage 3 (Lv 14)** evolutions.
 * **GIF & picture export:** Save transparent, light, or dark animated GIFs and snapshots of your buddy.
+
+<p align="center">Design your own, in pixel or ASCII:</p>
+
+<p align="center">
+  <img width="216" height="168" alt="A pixel dog in a party hat" src="https://github.com/user-attachments/assets/0f7cbc0c-43fa-47ef-bca8-01b193c4ea78" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img width="216" height="168" alt="An ASCII coffee cup" src="https://github.com/user-attachments/assets/cd3c44cd-a2c6-4d2f-963e-2659659bdd61" />
+</p>
 
 ---
 
