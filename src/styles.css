@@ -133,6 +133,19 @@ header{padding-block:24px}
 #identity .btn{font-size:13px;padding:7px;flex:auto}
 }
 #guide{width:min(510px,94%)}
+#intro{width:min(1130px,92%);margin:-8px auto 22px;line-height:1.5}
+#intro span{opacity:.75}
+#companionSteps ol{margin:16px 0 8px;padding-left:22px}
+#companionSteps li{margin:6px 0}
+#saveReminder,#trust,#more{font-size:14px}
+#saveReminder{margin:8px 0}
+#runHelp{font-size:14px;margin:8px 0}
+#trust{margin:8px 0 14px;text-align:center;opacity:.8}
+#more{border-top:1px solid var(--line);padding:12px 0}
+#more summary{cursor:pointer;font-weight:650}
+#guide h3{font-size:15px;margin:0;border-top:1px solid var(--line);padding-top:14px}
+#shareWays{flex-wrap:wrap;gap:10px}
+#shareWays .btn{flex:1;white-space:nowrap;padding:10px;font-size:14px}
 #picture .formats{margin:16px 0;color:#c8c9da}
 #picture .formats button{flex:1;padding:9px 3px}
 #pictureView{display:block;width:100%;height:auto;border-radius:10px;background:repeating-conic-gradient(#8883 0 25%,transparent 0 50%) 0/16px 16px}
