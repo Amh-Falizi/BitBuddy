@@ -171,17 +171,27 @@ _bitbuddy_load() {
   return 0
 }
 
-# One short-lived folder keeps two windows from saving at the same moment.
+# One short-lived file keeps two windows from saving at the same moment. The shell makes it itself,
+# because some versions of mkdir can tell two windows that each of them made the same folder.
+_bitbuddy_claim() {
+  (set -o noclobber; : > "$BITBUDDY_FILE.lock") 2>/dev/null
+}
+
+# Older BitBuddy versions use a folder as the lock.
+_bitbuddy_release() {
+  command rm -f "$BITBUDDY_FILE.lock" 2>/dev/null || command rmdir "$BITBUDDY_FILE.lock" 2>/dev/null
+}
+
 _bitbuddy_lock() {
   local tries=0
   [ -d "$BITBUDDY_FOLDER" ] || command mkdir -p "$BITBUDDY_FOLDER" 2>/dev/null || return 1
-  while ! command mkdir "$BITBUDDY_FILE.lock" 2>/dev/null; do
+  while ! _bitbuddy_claim; do
     tries=$((tries + 1))
     if [ "$tries" -ge 5 ]; then
       # A window that closed while saving can leave its lock behind.
       [ -n "$(command find "$BITBUDDY_FILE.lock" -prune -mmin +1 2>/dev/null)" ] || return 1
-      command rmdir "$BITBUDDY_FILE.lock" 2>/dev/null
-      command mkdir "$BITBUDDY_FILE.lock" 2>/dev/null
+      _bitbuddy_release
+      _bitbuddy_claim
       return
     fi
     command sleep 0.05
@@ -285,7 +295,7 @@ _bitbuddy_change() {
   fi
   if [ -n "$locked" ]; then
     [ "$BITBUDDY_UNSAVED_STEPS" -gt 0 ] && _bitbuddy_save
-    command rmdir "$BITBUDDY_FILE.lock" 2>/dev/null
+    _bitbuddy_release
   fi
   return 0
 }
@@ -833,7 +843,7 @@ _bitbuddy_stop() {
       [ "$PROMPT_COMMAND" = _bitbuddy_prompt ] && unset PROMPT_COMMAND
     fi
   fi
-  for name in now load lock save reached change compare classify before preexec precmd history clock convert pick wrap play prompt startup edit install uninstall listed start; do
+  for name in now load claim release lock save reached change compare classify before preexec precmd history clock convert pick wrap play prompt startup edit install uninstall listed start; do
     unset -f "_bitbuddy_$name"
   done
   for name in VERSION ID NAME NAME_WIDTH POSES MESSAGES SAYS CHOICES SAID SAYING DICE RGB TRACKS FIRST COUNT WIDTH ROWS DELAYS FRAMES PALETTE IMPORTED COUNTS UNSAVED_COUNTS BASE_COUNTS \
