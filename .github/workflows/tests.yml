@@ -1,0 +1,71 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quick:
+    name: Quick checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node --test tests/quick.test.js
+
+  shells:
+    name: Bash and Zsh on ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Linux
+            runner: ubuntu-latest
+          - system: Mac
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Zsh
+        if: matrix.system == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y zsh
+      - run: node tests/export.js buddies
+      - name: Bash
+        run: python3 tests/shell.py buddies /bin/bash
+      - name: Zsh
+        if: ${{ !cancelled() }}
+        run: python3 tests/shell.py buddies /bin/zsh
+
+  powershell:
+    name: PowerShell on Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node tests/export.js buddies
+      - name: Windows PowerShell 5.1
+        shell: powershell
+        run: powershell -NoProfile -File tests/powershell.ps1 buddies
+      - name: PowerShell 7
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tests/powershell.ps1 buddies
