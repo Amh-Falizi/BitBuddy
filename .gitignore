@@ -1,2 +1,4 @@
 # Old copies from before the project used git
 backups/
+# Buddies exported for the tests
+/buddies/

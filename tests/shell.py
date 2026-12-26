@@ -1,0 +1,312 @@
+"""Runs exported buddies in real Bash or Zsh sessions, each in its own temporary home folder.
+
+    node tests/export.js /tmp/buddies
+    python3 tests/shell.py /tmp/buddies /bin/bash
+"""
+import codecs, fcntl, glob, json, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, threading, time, traceback
+
+BUDDIES, SHELL = os.path.abspath(sys.argv[1]), sys.argv[2]
+ZSH = os.path.basename(SHELL).startswith('zsh')
+ID = '11111111-2222-3333-4444-555555555555'
+LINES = json.load(open(BUDDIES + '/lines.json'))
+START, WIN, ERROR, SLOW, STREAK, COMMIT, PASS, FAIL, BACK = range(9)
+PROMPT = 'PROMPT> '
+
+
+def screen(output, rows, columns):
+    """Draws terminal output on a grid. Returns its lines and whether anything wrapped."""
+    grid, row, column, wrapped = [[' '] * columns for _ in range(rows)], 0, 0, False
+
+    def down():
+        nonlocal row
+        row += 1
+        if row == rows:
+            grid.pop(0)
+            grid.append([' '] * columns)
+            row -= 1
+    for match in re.finditer(r'\x1b\[([0-9;?]*)([A-Za-z])|\x1b\][^\x07]*\x07|\x1b[^\[\]]|([^\x1b])', output):
+        number, code, letter = match.groups()
+        if letter == '\r': column = 0
+        elif letter == '\n': down()
+        elif letter == '\b': column = max(0, column - 1)
+        elif letter and ord(letter) >= 32:
+            if column >= columns:
+                # Zsh fills a line on purpose before each prompt, using spaces.
+                wrapped = wrapped or letter != ' '
+                column = 0
+                down()
+            grid[row][column] = letter
+            column += 1
+        elif code == 'A': row = max(0, row - int(number or 1))
+        elif code == 'C': column = min(columns - 1, column + int(number or 1))
+        elif code == 'G': column = int(number or 1) - 1
+        elif code == 'K': grid[row][column:] = [' '] * (columns - column)
+        elif code == 'J': grid[row][column:] = [' '] * (columns - column)
+    return [''.join(line).rstrip() for line in grid], wrapped
+
+
+def plain(output):
+    return re.sub(r'\x1b(\[[0-9;?]*[ -/]*[@-~]|[=>]|\][^\x07]*\x07)', '', output).replace('\r', '')
+
+
+class Home:
+    """A throwaway home folder with a buddy and pretend git and pytest commands."""
+    made = []
+
+    def __init__(self, buddy='cat'):
+        self.path = os.path.realpath(tempfile.mkdtemp(prefix='bitbuddy-test-'))
+        Home.made.append(self.path)
+        shutil.copy(f'{BUDDIES}/{buddy}.sh', self.path + '/buddy.sh')
+        os.mkdir(self.path + '/bin')
+        for name in ('git', 'pytest'):
+            with open(f'{self.path}/bin/{name}', 'w') as file: file.write('#!/bin/sh\nexit ${FAKE:-0}\n')
+            os.chmod(f'{self.path}/bin/{name}', 0o755)
+        self.progress = f'{self.path}/.bitbuddy/{ID}.txt'
+
+    def steps(self):
+        return int(open(self.progress).read().split(':')[3])
+
+
+class Window:
+    """One interactive shell in a pretend terminal."""
+    opened = []
+
+    def __init__(self, home, load=True, startup=False, rows=50, columns=120, before=(), **extra):
+        self.home, self.rows, self.columns = home, rows, columns
+        environment = {
+            'HOME': home.path, 'PATH': home.path + '/bin:' + os.environ['PATH'], 'TERM': 'xterm-256color', 'COLORTERM': 'truecolor',
+            'LANG': 'en_US.UTF-8' if sys.platform == 'darwin' else 'C.UTF-8', 'BASH_SILENCE_DEPRECATION_WARNING': '1',
+            # Ubuntu's own Zsh setup may stop to ask a question while it prepares completions.
+            'skip_global_compinit': '1', **extra}
+        # New Mac windows are login shells, so Bash reads .bash_profile there.
+        login = ['-l'] if startup and sys.platform == 'darwin' else []
+        quiet = [] if startup else ['-f'] if ZSH else ['--norc', '--noprofile']
+        self.pid, self.fd = pty.fork()
+        if self.pid == 0:
+            fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack('HHHH', rows, columns, 0, 0))
+            os.chdir(home.path)
+            os.execve(SHELL, [SHELL, *quiet, *login, '-i'], environment)
+        Window.opened.append(self)
+        self.decoder = codecs.getincrementaldecoder('utf8')('replace')
+        self.read(prompt=r'[%$#] ?$')
+        self.run("PS1='PROMPT> '")
+        for command in before: self.run(command)
+        if load: self.greeting = self.run('source buddy.sh')
+
+    def read(self, prompt=re.escape(PROMPT) + '$', quiet=.2, limit=30):
+        """Reads until the shell shows its prompt and falls silent."""
+        output, end, last = '', time.time() + limit, time.time()
+        while time.time() < end:
+            ready, _, _ = select.select([self.fd], [], [], .05)
+            if ready:
+                try: data = os.read(self.fd, 65536)
+                except OSError: break
+                if not data: break
+                output += self.decoder.decode(data)
+                last = time.time()
+            elif time.time() - last > quiet and re.search(prompt, plain(output[-400:])): break
+        else:
+            raise AssertionError('no prompt came back after: ' + repr(output[-300:]))
+        return output
+
+    def type(self, text):
+        os.write(self.fd, text.encode())
+
+    def run(self, command):
+        self.type(command + '\r')
+        return self.read()
+
+    def see(self, command):
+        """Runs a command. Returns what the buddy said, or '' if it stayed quiet."""
+        output = self.run(command)
+        lines, wrapped = screen(output, self.rows, self.columns)
+        text = '\n'.join(lines)
+        assert not wrapped, 'the buddy wrapped:\n' + text
+        assert 'Lv.' in text, 'the buddy is missing after ' + command + ':\n' + text
+        assert not re.search('\ufffd', text), 'broken characters:\n' + text
+        if '│' in text:
+            for edge in (r'╭─+╮', r'╰─+╯'): assert re.search(edge, text), 'the bubble is broken:\n' + text
+        bubble = [line[line.index('│') + 1:line.rindex('├' if '├' in line else '│')].strip() for line in lines if '│' in line]
+        return ' '.join(bubble)
+
+    def close(self):
+        if self not in Window.opened: return
+        Window.opened.remove(self)
+        try:
+            os.kill(self.pid, signal.SIGKILL)
+            os.close(self.fd)
+            os.waitpid(self.pid, 0)
+        except OSError: pass
+
+
+def line(text):
+    return re.sub(r' ?Achievements?:.*', '', text)
+
+
+def scripts_parse():
+    for file in sorted(glob.glob(BUDDIES + '/*.sh')):
+        result = subprocess.run([SHELL, '-n', file], capture_output=True, text=True)
+        assert result.returncode == 0 and not result.stderr, file + ': ' + result.stderr
+
+
+def every_buddy_draws():
+    for file in sorted(glob.glob(BUDDIES + '/all-*.sh')):
+        window = Window(Home(os.path.basename(file)[:-3]))
+        assert window.see('false'), file + ' said nothing about an error'
+        window.see('true')
+        window.close()
+
+
+def reactions():
+    window = Window(Home())
+    for kind, command in [(ERROR, 'false'), (COMMIT, 'git commit -m "a b"'), (FAIL, 'FAKE=1 pytest'), (PASS, 'pytest'), (SLOW, 'sleep 5')]:
+        last = None
+        for _ in range(1 if kind == SLOW else 4):
+            said = line(window.see(command))
+            assert said in LINES[kind], f'{command}: {said!r}'
+            assert said != last, f'{command}: said {said!r} twice in a row'
+            last = said
+
+
+def quiet_successes():
+    window = Window(Home())
+    window.run('false')
+    spoken = []
+    for count in range(1, 46):
+        said = line(window.see('true'))
+        if count % 3 == 0: assert said in LINES[STREAK], repr(said)
+        else:
+            assert said == '' or said in LINES[WIN], repr(said)
+            spoken.append(said)
+        assert line(window.see('')) == said, 'pressing Enter changed the line'
+    assert spoken[0], 'the first success should get a line'
+    assert 3 <= sum(map(bool, spoken)) <= 22, f'spoke {sum(map(bool, spoken))} times in {len(spoken)}'
+
+
+def leaves_the_shell_alone():
+    window = Window(Home(), before=['set -o noclobber', "alias mv='mv -i' rm='rm -i' cp='cp -i' sleep='echo no' date='echo no'", 'set -u'])
+    window.run('true')
+    window.run('(exit 7)')
+    assert 'rc=7' in plain(window.run('echo rc=$?')), 'the exit status changed'
+    for command in ('true', 'false', 'true'):
+        output = plain(window.run(command))
+        assert 'unbound' not in output and 'not set' not in output, output
+    assert 'KEPT' in plain(window.run('echo a > file; echo b > file || echo KE""PT')), 'noclobber was switched off'
+    window.run('set +u')
+    window.run('buddy stop')
+    left = plain(window.run("typeset -f | grep -ic buddy; set | grep -c '^_*BITBUDDY'; echo DONE")).split('\n')
+    assert left[left.index('DONE') - 2:left.index('DONE')] == ['0', '0'], left
+
+
+def names_are_only_text():
+    home = Home('name')
+    window = Window(home)
+    output = plain(window.run('false'))
+    assert '''$(touch BAD)`'"\\;&''' in output, output
+    assert not os.path.exists(home.path + '/BAD'), 'the name ran as a command'
+
+
+def care_and_progress():
+    window = Window(Home())
+    assert window.see('buddy feed') == 'Yum! +8 XP'
+    assert window.see('buddy pet') == 'More of that, please! <3 +5 XP'
+    assert window.see('buddy play') == 'Again, again! +15 XP'
+    code = re.search(r'BB9:\S+', plain(window.run('buddy progress')))[0].split(':')
+    assert code[1] == ID and len(code) == 16, code
+    assert code[3:5] == ['3', '28'] and code[9:12] == ['1', '1', '1'], code
+
+
+def windows_share_progress():
+    for _ in range(3):
+        home = Home()
+        windows = [Window(home) for _ in range(4)]
+        def work(window):
+            for _ in range(25): window.run('true')
+        threads = [threading.Thread(target=work, args=(window,)) for window in windows]
+        for thread in threads: thread.start()
+        for thread in threads: thread.join()
+        # Windows that had to wait for the lock save the rest at their next prompt.
+        for _ in range(2):
+            for window in windows: window.run('')
+        assert home.steps() == 100, f'counted {home.steps()} of 100 commands'
+        for window in windows: window.close()
+
+
+def leftover_locks():
+    for make in (lambda path: open(path, 'w').close(), os.mkdir):
+        home = Home()
+        window = Window(home)
+        window.run('true')
+        steps, lock = home.steps(), home.progress + '.lock'
+        assert not os.path.exists(lock), 'the lock was left behind'
+        make(lock)
+        assert 'not saved yet' in plain(window.run('true')) and home.steps() == steps
+        os.utime(lock, (1, 1))
+        window.run('true')
+        assert home.steps() == steps + 2 and not os.path.exists(lock), 'an old lock was not cleared'
+
+
+def damaged_progress():
+    home = Home()
+    window = Window(home)
+    window.run('true')
+    with open(home.progress, 'w') as file: file.write('BB8:garbage')
+    window.see('true')
+    assert home.steps() == 2 and open(home.progress + '.damaged').read() == 'BB8:garbage'
+
+
+def small_and_plain_terminals():
+    for options in ({'columns': 30}, {'rows': 6}, {'TERM': 'dumb'}):
+        output = Window(Home(), **options).run('false')
+        assert 'Mochi > ' in plain(output), output
+        assert not re.search(r'\x1b\[\d+A', output), 'the full drawing was used'
+    output = Window(Home(), COLORTERM='', TERM_PROGRAM='').run('false')
+    assert '38;5;' in output and '38;2;' not in output, 'expected 256 colors'
+    Window(Home('ascii')).see('false')
+
+
+def install_and_uninstall():
+    name = '.zshrc' if ZSH else '.bash_profile' if sys.platform == 'darwin' else '.bashrc'
+    for text in (None, b'', b'export A=1', '# hi\nexport B="é"\n\n'.encode()):
+        home = Home()
+        startup = f'{home.path}/{name}'
+        if text is not None:
+            with open(startup, 'wb') as file: file.write(text)
+        window = Window(home)
+        assert 'Installed.' in window.see('buddy install')
+        assert 'Updated.' in window.see('buddy install'), 'installed twice'
+        assert open(startup, 'rb').read().count(b'>>> BitBuddy >>>') == 1
+        fresh = Window(home, load=False, startup=True)
+        assert line(fresh.see('false')) in LINES[ERROR], 'a new window has no buddy'
+        assert 'Uninstalled.' in fresh.see('buddy uninstall')
+        left = open(startup, 'rb').read() if os.path.exists(startup) else None
+        assert left == text or not text and left is None, f'{name} was {text!r} and is now {left!r}'
+        assert not os.path.exists(home.path + '/.bitbuddy/BitBuddy.sh')
+
+
+def other_prompt_hooks():
+    if ZSH: setup = ['precmd() { print -r -- "MINE=$?" }']
+    else: setup = ["mine() { echo MINE=$?; }; PROMPT_COMMAND='mine'"]
+    window = Window(Home(), before=setup)
+    assert 'MINE=4' in plain(window.run('(exit 4)'))
+    window.run('buddy stop')
+    assert 'MINE=5' in plain(window.run('(exit 5)')), 'stopping broke another prompt hook'
+
+
+tests = [scripts_parse, every_buddy_draws, reactions, quiet_successes, leaves_the_shell_alone, names_are_only_text, care_and_progress,
+         windows_share_progress, leftover_locks, damaged_progress, small_and_plain_terminals, install_and_uninstall, other_prompt_hooks]
+if sys.argv[3:]: tests = [test for test in tests if test.__name__ in sys.argv[3:]]
+print(SHELL, subprocess.run([SHELL, '--version'], capture_output=True, text=True).stdout.split('\n')[0], flush=True)
+failed = 0
+for test in tests:
+    began = time.time()
+    try:
+        test()
+        print(f'ok    {test.__name__} ({time.time() - began:.1f}s)', flush=True)
+    except Exception:
+        failed += 1
+        print(f'FAIL  {test.__name__}\n{traceback.format_exc()}', flush=True)
+    for window in list(Window.opened): window.close()
+    while Home.made: shutil.rmtree(Home.made.pop(), ignore_errors=True)
+print(f'{len(tests) - failed} passed, {failed} failed')
+sys.exit(1 if failed else 0)

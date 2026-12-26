@@ -66,12 +66,30 @@ node build.js
 | `src/art/` | Buddies, faces, items, evolved looks, pixel drawing and ASCII drawing |
 | `src/app/` | Drawing studio, care and achievements, editor, saves, sharing, pictures and export |
 | `src/terminal/` | The PowerShell companion, the Bash and Zsh companion, and the animation scripts |
+| `tests/` | Quick checks and real terminal sessions |
 
 `src/terminal/companion.template.ps1` is a template, not a script to run. The page fills in each `${...}`. Avoid backslashes and backticks in it, because it ends up inside a JavaScript string.
 
 `src/terminal/companion.template.sh` is the same companion for Bash and Zsh. The page fills in each `@NAME@`, and backslashes and backticks are fine there. Keep it working in Bash 3.2, the version on Macs: no associative arrays, `mapfile` or `${name,,}`. Both companions read and write the same progress files, so change the format in both or in neither.
 
 The scripts share one scope and load in the order listed at the top of `build.js`. Add new script files to that list.
+
+## Tests
+
+GitHub runs every test on Linux, Mac and Windows for each pull request. To run them yourself:
+
+```sh
+# Quick checks, with only Node.js
+node --test tests/quick.test.js
+
+# Real terminal sessions, in temporary home folders
+node tests/export.js buddies
+python3 tests/shell.py buddies /bin/bash
+python3 tests/shell.py buddies /bin/zsh
+powershell -NoProfile -File tests/powershell.ps1 buddies
+```
+
+The Bash and Zsh tests need Linux, a Mac or WSL. Add test names at the end to run only those, such as `reactions`.
 
 ## Adding a buddy
 
