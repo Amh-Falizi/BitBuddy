@@ -2,9 +2,13 @@ name: Tests
 
 on:
   pull_request:
-  push:
-    branches: ["main"]
   workflow_dispatch:
+  # The Pages workflow runs these tests before it publishes.
+  workflow_call:
+    inputs:
+      skip-mac:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
       - run: node --test tests/quick.test.js
 
   shells:
@@ -30,18 +34,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - system: Linux
-            runner: ubuntu-latest
-          - system: Mac
-            runner: macos-latest
-    runs-on: ${{ matrix.runner }}
+        system: ${{ fromJSON(inputs.skip-mac && '["Linux"]' || '["Linux", "Mac"]') }}
+    runs-on: ${{ matrix.system == 'Mac' && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
       - name: Install Zsh
         if: matrix.system == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y zsh
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
       - run: node tests/export.js buddies
       - name: Windows PowerShell 5.1
         shell: powershell

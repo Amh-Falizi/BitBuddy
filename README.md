@@ -76,7 +76,7 @@ The scripts share one scope and load in the order listed at the top of `build.js
 
 ## Tests
 
-GitHub runs every test on Linux, Mac and Windows for each pull request. To run them yourself:
+GitHub runs every test on Linux, Mac and Windows for each pull request. The site is published only after the Linux and Windows tests pass again on `main`. To run them yourself:
 
 ```sh
 # Quick checks, with only Node.js

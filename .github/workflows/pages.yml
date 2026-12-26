@@ -2,20 +2,30 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: ["main"] # Change if your default branch isn't "main"
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
-  cancel-in-progress: true
+  # Let a publish that has started finish.
+  cancel-in-progress: false
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+    with:
+      # Macs can take long to become free. Pull requests test on them before merging.
+      skip-mac: true
+
   build-and-deploy:
+    needs: tests
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -25,7 +35,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
 
       - name: Build BitBuddy
         run: node build.js
