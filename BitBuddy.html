@@ -4278,10 +4278,11 @@ function script(){
    '}'
  ].join('\r\n')
 }
-// Small terminal buddies are about the size of Claude Code's. Medium ones are half the size of the
-// one in the app, and large ones match it.
+// Small terminal buddies are about the size of Claude Code's. Large ones match the one in the
+// app, and medium ones are about halfway between.
 // Small and medium buddies have a simpler face that stays clear at that size.
 const terminalMode=()=>terminalSize==='large'?'reaction':'terminal'
+const mediumScale=.7
 // Each terminal cell shows four quarters, using at most two colors.
 const quarters=' ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█'
 function colorGap(a,b){
@@ -4361,7 +4362,7 @@ function twoColors(cell){
 // Returns every frame as rows of {bits,front,back} cells, cropped alike so motion stays aligned.
 // Images are {bytes,face}. Small buddies are shrunk to fit the limit.
 function smallFrames(images){
- const small=terminalSize==='small',limit=small?smallLimit():21
+ const limit=smallLimit()
  let left=54,right=-1,top=42,bottom=-1
  for(const {bytes} of images)for(let y=0;y<42;y++)for(let x=0;x<54;x++)if(bytes[(y*54+x)*4+3]){
    left=Math.min(left,x);right=Math.max(right,x)
@@ -4371,9 +4372,12 @@ function smallFrames(images){
  // Two pixels make one quarter downward, so start on an even row.
  top-=top%2
  const area={left,top,width:right-left+1,height:2*Math.ceil((bottom-top+1)/2)}
- if(terminalSize==='large')return largeFrames(images,area)
- const down=small?Math.min(1,limit*4/area.height):1
- const across=small?Math.min((1+down)/2,widestSmall*2/area.width):1
+ if(terminalSize!=='small'){
+   const scale=terminalSize==='large'?1:mediumScale
+   return pairedFrames(images,area,Math.max(1,Math.round(area.width*scale)),2*Math.ceil(area.height*scale/2))
+ }
+ const down=Math.min(1,limit*4/area.height)
+ const across=Math.min((1+down)/2,widestSmall*2/area.width)
  const quarterRows=Math.round(area.height/2*down),quarterColumns=Math.max(1,Math.round(area.width*across))
  const sheets=images.map(({bytes,face})=>{
    const sheet=readQuarters(bytes,area,quarterColumns,quarterRows)
@@ -4406,16 +4410,14 @@ function smallFrames(images){
  }
  return best
 }
-// At full size each cell is one pixel across and two down.
-function largeFrames(images,{left,top,width,height}){
+// Medium and large cells are one square pixel across and two down.
+function pairedFrames(images,area,width,height){
  const rows=height/2
- return {width,rows,frames:images.map(({bytes})=>{
-   const pixel=(x,y)=>{
-     const at=(y*54+x)*4
-     return y<42&&bytes[at+3]?[bytes[at],bytes[at+1],bytes[at+2]]:null
-   }
-   return Array.from({length:rows},(_,row)=>Array.from({length:width},(_,column)=>{
-     const upper=pixel(left+column,top+2*row),lower=pixel(left+column,top+2*row+1)
+ return {width,rows,frames:images.map(({bytes,face})=>{
+   const sheet=readQuarters(bytes,area,width,height)
+   if(face)stampFace(sheet,face,area,width,height)
+   return Array.from({length:rows},(_,row)=>sheet[2*row].map((upper,column)=>{
+     const lower=sheet[2*row+1][column]
      if(!upper&&!lower)return {bits:0,front:null,back:null}
      if(!upper)return {bits:12,front:lower,back:null}
      if(!lower)return {bits:3,front:upper,back:null}
@@ -4440,9 +4442,8 @@ function drawSmall(canvas,rows){
  canvas.width=rows[0].length*2
  canvas.height=rows.length*2
  // Terminal cells are twice as tall as they are wide.
- const cell=terminalSize==='large'?5:7
- canvas.style.width=rows[0].length*cell+'px'
- canvas.style.height=rows.length*2*cell+'px'
+ canvas.style.width=rows[0].length*5+'px'
+ canvas.style.height=rows.length*10+'px'
  const context=canvas.getContext('2d')
  rows.forEach((row,y)=>row.forEach(({bits,front,back},x)=>{
    for(let i=0;i<4;i++){
