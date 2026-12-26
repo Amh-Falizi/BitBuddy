@@ -20,7 +20,7 @@ Design, evolve, or draw your own companion in the browser, then export it straig
 ## Why BitBuddy?
 
 * **No setup or runtime bloat:** Exports a plain, readable shell script for **PowerShell**, **Bash** (including macOS Bash 3.2), and **Zsh**. No `npm`, Python, background daemon, or account required.
-* **Reacts to your real workflow:** Your buddy sits at the right edge of the terminal, talks in a speech bubble (small, medium or large), and responds to command success/errors, slow commands, streaks, `git commit`s, test runs, and returning after time away.
+* **Reacts to your real workflow:** Your buddy sits at the right edge of the terminal, talks in a speech bubble (small, medium or large), and responds to command success/errors, slow commands, streaks, `git commit`s, test runs, and returning after time away. What it says depends on its personality and species, with over 300 lines between them.
 * **Full creative studio:** Pick from **30 built-in species** (or draw your own in Pixel or ASCII mode), customize colors, personalities, hats, capes, and accessories, and animate frames.
 * **Evolutions & two-way care:** Feed, pet, and play with your buddy in the terminal, sync XP back into the browser app, and unlock **Stage 2 (Lv 6)** and **Stage 3 (Lv 14)** evolutions.
 * **GIF & picture export:** Save transparent, light, or dark animated GIFs and snapshots of your buddy.
@@ -76,6 +76,8 @@ The scripts share one scope and load in the order listed at the top of `build.js
 ## Adding a buddy
 
 Each new buddy is one file in `src/art/pets/`. Add it to the end of the pets in `build.js`, after `art/pets.js`. Never reorder or remove buddies once they are released: their position is the number stored in people's saves.
+
+Give the buddy something of its own to say in `src/terminal/lines.js`: three lines for a success and one for an error. The lines for each personality are in the same file.
 
 ## License
 

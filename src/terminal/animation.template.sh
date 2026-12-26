@@ -26,9 +26,11 @@ fi
 trap "printf '\\e[0m\\e[?25h\\e[?1049l'" EXIT
 trap 'exit 0' INT TERM HUP
 printf '\e[?1049h\e[?25l'
+beat=0
 while true; do
   for ((step = 0; step < ${#order[@]}; step++)); do
-    printf '\e[H%s\n\e[2K%s' "${frames[${order[step]}]}" "$name > ${lines[step / 16 % 3]}"
+    printf '\e[H%s\n\e[2K%s' "${frames[${order[step]}]}" "$name > ${lines[beat / 16 % ${#lines[@]}]}"
     sleep "${delays[step]}"
+    beat=$((beat + 1))
   done
 done
