@@ -144,9 +144,15 @@ header{padding-block:24px}
 #pictureNote:empty{display:none}
 #guide .formats{margin:18px 0;color:#c8c9da}
 #guide .formats button{flex:1;padding:9px 3px}
-#reactionDemo{background:#1c1e30;color:#eeeefa;border-radius:10px;padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.35 Consolas,monospace}
-#reactionDemo canvas{display:block;width:216px;max-width:100%;margin:auto}
-#reactionArt{display:block;text-align:center;font-size:11px;line-height:1}
+#reactionDemo{background:#1c1e30;color:#eeeefa;border-radius:10px;padding:14px;font:14px/1.35 Consolas,monospace}
+#reactionScene{display:flex;justify-content:flex-end;align-items:flex-end;gap:14px;min-height:112px}
+#reactionSide{display:grid;justify-items:end;gap:4px;min-width:0}
+#reactionLine{position:relative;border:1px solid var(--buddy);border-radius:8px;padding:6px 10px;overflow-wrap:anywhere}
+#reactionLine::after{content:"";position:absolute;left:100%;bottom:14px;width:9px;border-top:1px solid var(--buddy)}
+#reactionStatus{opacity:.65;text-align:right}
+#reactionDemo canvas{flex:none;image-rendering:pixelated}
+#reactionArt{flex:none;margin:0;font:12px/1.2 Consolas,monospace}
+#reactionPrompt{display:block;margin-top:6px}
 #reactionTools{font-size:14px;flex-wrap:wrap}
 #reactionTools button{text-decoration:underline;text-underline-offset:3px}
 #examples{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 4px}

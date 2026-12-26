@@ -5,6 +5,11 @@ const responses={
  Grumpy:['Fine. That worked.','Called it.','Finally.','Three in a row. Decent.','Committed. About time.','Tests pass. Suspicious.','Tests failed. Naturally.','Oh. You again.'],
  Affectionate:['Proud of you <3','We can fix this <3','You were so patient!','Three cheers for you!','Lovely commit! <3','All passing! So proud <3','We will fix those tests <3','I missed you! <3']
 }
+// How many terminal columns a name takes. Emoji and East Asian characters take two.
+function textWidth(text){
+ return Array.from(text).reduce((sum,char)=>sum+(/\p{Mark}|\u200d|\ufe0f/u.test(char)?0:/[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Emoji_Presentation}/u.test(char)?2:1),0)
+}
+// Poses are the plain fallback for terminals that are too narrow or have no color.
 function companionData(){
  const [body,face,hat,color]=state
  const messages=['Ready!'].concat(responses[personality.value])
@@ -37,7 +42,8 @@ function companionData(){
 function reactionKey(index){
  return styleKey()+'Reaction'+index
 }
-function signatureFrames(count=8,pose=currentPose()){
+// Mode 'reaction' is full size for the editor. Mode 'terminal' has the simpler face of the small buddy.
+function signatureFrames(count=8,pose=currentPose(),mode='reaction'){
  const canvas=document.createElement('canvas')
  canvas.width=54
  canvas.height=42
@@ -45,79 +51,55 @@ function signatureFrames(count=8,pose=currentPose()){
  return Array.from({length:count},(_,i)=>{
    const action=pose[0]===customBody&&count>1?1:0
    if(asciiMode)return {...asciiFrame(i,action,pose),ms:95}
-   draw(canvas,pose,i,action,'reaction')
+   draw(canvas,pose,i,action,mode)
    const bytes=context.getImageData(0,0,54,42).data
    return {art:btoa(String.fromCharCode(...bytes)),ms:95}
  })
 }
-function reactionLoop(index){
+function reactionLoop(index,mode){
  const override=loops[reactionKey(index)]||customLoop()
  if(override)return override
  // Success, commits and passing tests show off the pet's signature move.
- if([0,4,5].includes(index)&&state[0]>=firstNew)return signatureFrames()
- return dressedPose([3,5,1,4,4,3,2,0][index])
+ if([0,4,5].includes(index)&&state[0]>=firstNew)return signatureFrames(8,currentPose(),mode)
+ return signatureFrames(1,currentPose([3,5,1,4,4,3,2,0][index]),mode)
 }
-function dressedPose(face){
- if(state[0]===customBody||lookOf(stats,look)>1||slots.some(category=>equipped(category)!==none)){
-   return signatureFrames(1,currentPose(face))
+// Crop every frame to the same bounds so motion stays aligned beside the speech bubble.
+function promptFrames(loop){
+ if(!asciiMode){
+   const {frames,width,rows}=smallFrames(loop.map(frame=>Uint8Array.from(atob(frame.art),char=>char.charCodeAt(0))))
+   return {frames:frames.map(smallText),cells:frames,width,rows}
  }
- return null
-}
-// Crop every frame to the same bounds so motion stays aligned above the prompt.
-function promptFrames(loop,rgb){
- const canvas=document.createElement('canvas')
- canvas.width=54
- canvas.height=42
- const ctx=canvas.getContext('2d',{willReadFrequently:true})
- let left=54,right=-1,top=42,bottom=-1
- function include(x,y){
-   left=Math.min(left,x)
-   right=Math.max(right,x)
-   top=Math.min(top,y)
-   bottom=Math.max(bottom,y)
- }
+ let left=25,right=-1,top=14,bottom=-1
  for(const frame of loop){
-   if(asciiMode){
-     frame.art.split('\n').forEach((line,y)=>{
-       for(let x=0;x<line.length;x++)if(line[x]!==' ')include(x,y)
-     })
-   }else{
-     renderPixels(canvas,frame.art)
-     const pixels=ctx.getImageData(0,0,54,42).data
-     for(let i=0;i<54*42;i++)if(pixels[4*i+3])include(i%54,Math.floor(i/54))
-   }
+   frame.art.split('\n').forEach((line,y)=>{
+     for(let x=0;x<line.length;x++)if(line[x]!==' '){
+       left=Math.min(left,x);right=Math.max(right,x)
+       top=Math.min(top,y);bottom=Math.max(bottom,y)
+     }
+   })
  }
- if(right<0)include(0,0)
- const width=right-left+1,height=bottom-top+1
- const frames=loop.map(frame=>{
-   if(asciiMode){
-     return terminalText(frame,left,top,width,height)
-   }
-   renderPixels(canvas,frame.art)
-   return encodeFrame(canvas,left,top,width,height)
-     .replaceAll('~','\x1b').replaceAll('^','▀').replaceAll('_','▄').replaceAll('|','\r\n')
- })
- return {frames,width,rows:asciiMode?height:Math.ceil(height/2)}
+ if(right<0)left=right=top=bottom=0
+ const width=right-left+1,rows=bottom-top+1
+ return {frames:loop.map(frame=>terminalText(frame,left,top,width,rows)),left,top,width,rows}
 }
 function promptTiming(loop){
  const duration=loop.reduce((sum,frame)=>sum+frame.ms,0)
  const scale=Math.min(1/Number(speed.value),800/duration)
  return loop.map(frame=>frame.ms*scale)
 }
-// The loop for each reaction, starting with the resting pose. Null means the small built-in pose.
+// The loop for each reaction, starting with the resting pose.
 function promptLoops(){
- return Array.from({length:examples.length+1},(_,i)=>i===0?(customLoop()||dressedPose(state[1])):reactionLoop(i-1))
+ return Array.from({length:examples.length+1},(_,i)=>i===0?(customLoop()||signatureFrames(1,currentPose(),'terminal')):reactionLoop(i-1,'terminal'))
 }
-function promptTracks(encoded,rgb){
+function promptTracks(encoded){
  const tracks=new Map()
  const definitions=[]
  const assignments=[]
  for(const [i,loop] of promptLoops().entries()){
-   if(!loop)continue
    // Reactions that look the same share one copy.
    const look=JSON.stringify(loop)
    if(!tracks.has(look)){
-     const {frames,width,rows}=promptFrames(loop,rgb)
+     const {frames,width,rows}=promptFrames(loop)
      const variable='$track'+tracks.size
      tracks.set(look,variable)
      const delays=promptTiming(loop).map(ms=>ms.toFixed(3))

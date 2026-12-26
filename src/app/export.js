@@ -6,33 +6,43 @@ let exampleIndex=0,reactionTimer
 function showReaction(index){
  clearTimeout(reactionTimer)
  exampleIndex=index
- const {poses,messages,name,color}=companionData()
+ const {messages,name,color}=companionData()
  examples.forEach((button,i)=>button.setAttribute('aria-pressed',i===index))
  const demo=get('reactionDemo')
- demo.style.color=color
- const loop=reactionLoop(index)
+ demo.style.setProperty('--buddy',color)
+ const loop=reactionLoop(index,'terminal')
  const canvas=get('reactionCanvas'),art=get('reactionArt')
- canvas.hidden=!loop||asciiMode
- art.hidden=!!loop&&!asciiMode
+ canvas.hidden=asciiMode
+ art.hidden=!asciiMode
  get('editReaction').textContent='Edit '+examples[index].textContent.toLowerCase()+' frames'
  const override=!!loops[reactionKey(index)]
  get('resetReaction').hidden=!override
- get('reactionInfo').textContent=loop?
-   (override?'Reaction loop':customLoop()?'Custom loop':state[0]===customBody?'My drawing':loop.length===1?(slots.some(category=>equipped(category)!==none)?'Wardrobe pose':'Evolved pose'):species[state[0]-firstNew][3])+' · Plays once, up to 0.8 seconds. Save your buddy to keep edits.':
-   'Using the built-in pose. Edit frames to animate this reaction.'
- get('reactionLine').textContent=name+' > '+messages[index+1]+(shellMode?'\n$ _':'\nPS > _')
- if(!loop){
-   art.textContent=poses[index+1]
-   return
- }
+ const kind=override?'Reaction loop':customLoop()?'Custom loop':state[0]===customBody?'My drawing':
+   loop.length>1?species[state[0]-firstNew][3]:slots.some(category=>equipped(category)!==none)?'Wardrobe pose':lookOf(stats,look)>1?'Evolved pose':'Built-in pose'
+ get('reactionInfo').textContent=kind+(loop.length>1?' · Plays once, up to 0.8 seconds.':'')+' Save your buddy to keep edits.'
+ get('reactionLine').textContent=messages[index+1]
+ get('reactionStatus').textContent=name+'  Lv.'+levelOf(stats)+' '+moodOf(stats)
+ get('reactionPrompt').textContent=shellMode?'$ _':'PS > _'
  if(!promptMode)return
+ const track=promptFrames(loop)
  const delays=promptTiming(loop)
  function render(i){
-   if(asciiMode)showAscii(art,loop[i])
-   else renderPixels(canvas,loop[i].art)
+   if(asciiMode)art.replaceChildren(...asciiParts(loop[i],track))
+   else drawSmall(canvas,track.cells[i])
    if(i+1<loop.length)reactionTimer=setTimeout(()=>render(i+1),delays[i])
  }
  render(0)
+}
+// The same cropped ASCII the terminal shows, in color.
+function asciiParts(frame,{left,top,width,rows}){
+ const parts=[]
+ asciiRuns(frame,(text,color)=>{
+   const span=document.createElement('span')
+   span.style.color=color
+   span.textContent=text
+   parts.push(span)
+ },left,top,width,rows)
+ return parts
 }
 get('editReaction').onclick=()=>openFrames(exampleIndex)
 get('resetReaction').onclick=()=>{

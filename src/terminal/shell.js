@@ -26,14 +26,10 @@ function shellCompanion(){
  const rgb=color.slice(1).match(/../g).map(hex=>parseInt(hex,16)).join(';')
  const seen=new Map(),tracks=[],first=[],count=[],widths=[],heights=[],delays=[],frames=[]
  for(const loop of promptLoops()){
-   if(!loop){
-     tracks.push('-')
-     continue
-   }
    // Reactions that look the same share one copy.
    const look=JSON.stringify(loop)
    if(!seen.has(look)){
-     const track=promptFrames(loop,rgb)
+     const track=promptFrames(loop)
      seen.set(look,seen.size)
      first.push(frames.length)
      count.push(track.frames.length)
@@ -50,6 +46,7 @@ function shellCompanion(){
  return fillShell({{terminal/companion.template.sh}},{
    ID:progress.id.replace(/[^a-f0-9-]/g,''),
    NAME:shellText(name),
+   NAMEWIDTH:textWidth(name),
    POSES:poses.map(shellText).join(' '),
    MESSAGES:messages.map(shellText).join(' '),
    RGB:rgb,

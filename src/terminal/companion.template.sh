@@ -24,10 +24,11 @@ fi
 BITBUDDY_VERSION=1
 BITBUDDY_ID='@ID@'
 BITBUDDY_NAME=@NAME@
+BITBUDDY_NAME_WIDTH=@NAMEWIDTH@
 BITBUDDY_POSES=(@POSES@)
 BITBUDDY_MESSAGES=(@MESSAGES@)
 BITBUDDY_RGB='@RGB@'
-# Each track lists its frames as a start and a count. A reaction without a track is '-'.
+# Each track lists its frames as a start and a count.
 BITBUDDY_TRACKS=(@TRACKS@)
 BITBUDDY_FIRST=(@FIRST@)
 BITBUDDY_COUNT=(@COUNT@)
@@ -83,6 +84,8 @@ BITBUDDY_BEGAN=0
 BITBUDDY_MARK=''
 BITBUDDY_PS0=''
 BITBUDDY_COLORS=''
+BITBUDDY_TINT=''
+BITBUDDY_LINES=()
 BITBUDDY_CONVERTED=''
 
 # The "emulate" lines make Zsh behave like Bash inside a function. The user's own options stay as they are.
@@ -289,7 +292,7 @@ _bitbuddy_compare() {
     names="${names:+$names, }$badge"
     total=$((total + @BADGEXP@))
   done
-  [ -n "$names" ] && BITBUDDY_NEW_BADGES="  * Achievement: $names! +$total XP when you import *"
+  [ -n "$names" ] && BITBUDDY_NEW_BADGES=" Achievement: $names! +$total XP when you import."
   return 0
 }
 
@@ -493,10 +496,31 @@ _bitbuddy_convert() {
   BITBUDDY_CONVERTED="$BITBUDDY_CONVERTED|$1|"
 }
 
-# Draw a track in place, skipping frames when the terminal falls behind. Fails if it does not fit.
+# Split a message into lines of at most $2 letters.
+_bitbuddy_wrap() {
+  [ -n "${ZSH_VERSION:-}" ] && emulate -L ksh
+  local rest=$1 line='' word
+  BITBUDDY_LINES=()
+  while [ -n "$rest" ]; do
+    word=${rest%% *}
+    case $rest in *' '*) rest=${rest#* } ;; *) rest='' ;; esac
+    [ -n "$word" ] || continue
+    if [ -n "$line" ] && [ $((${#line} + ${#word} + 1)) -gt "$2" ]; then
+      BITBUDDY_LINES+=("$line")
+      line=$word
+    else
+      line="${line:+$line }$word"
+    fi
+  done
+  BITBUDDY_LINES+=("$line")
+}
+
+# Draw the buddy at the right edge with a speech bubble beside it. Takes the track, whether to
+# animate, the message, and a long and a short status line. Fails if it does not fit.
 _bitbuddy_play() {
   [ -n "${ZSH_VERSION:-}" ] && emulate -L ksh
-  local track=$1 moving=$2 columns=${COLUMNS:-0} lines=${LINES:-0} rows count from i start='' deadline=0 wait back='' size pad=0 padtext='' frame=''
+  local track=$1 moving=$2 info=$4 columns=${COLUMNS:-0} lines=${LINES:-0} rows count from i size
+  local room total edge wide=0 bar text up='' at start='' deadline=0 wait frame plain=$'\e[0m'
   if [ "$columns" -le 0 ] || [ "$lines" -le 0 ]; then
     size=$(command stty size 2>/dev/null)
     lines=${size%% *}
@@ -505,40 +529,69 @@ _bitbuddy_play() {
   rows=${BITBUDDY_ROWS[track]}
   count=${BITBUDDY_COUNT[track]}
   from=${BITBUDDY_FIRST[track]}
-  [ "${columns:-0}" -gt "${BITBUDDY_WIDTH[track]}" ] && [ "${lines:-0}" -gt $((rows + 1)) ] || return 1
-  pad=$((columns - BITBUDDY_WIDTH[track]))
-  if [ "$pad" -lt 0 ]; then pad=0; fi
-  if [ "$pad" -gt 0 ]; then padtext=$(printf '%*s' "$pad" ''); fi
-  if [ -n "${3:-}" ]; then printf '%s\n' "$3"; fi
+  # The last column stays free, so no terminal wraps the art.
+  edge=$((${columns:-0} - BITBUDDY_WIDTH[track] - 2))
+  room=$((edge - 5))
+  [ "$room" -ge 16 ] || return 1
+  [ "$room" -gt 40 ] && room=40
+  _bitbuddy_wrap "$3" "$room"
+  total=$((${#BITBUDDY_LINES[@]} + 3))
+  [ "$rows" -gt "$total" ] && total=$rows
+  [ "${lines:-0}" -gt $((total + 1)) ] || return 1
+  for text in "${BITBUDDY_LINES[@]}"; do
+    [ "${#text}" -gt "$wide" ] && wide=${#text}
+  done
+  size=$((${#info} - ${#BITBUDDY_NAME} + BITBUDDY_NAME_WIDTH))
+  if [ "$size" -ge "$edge" ]; then
+    info=$5
+    size=$((${#info} - ${#BITBUDDY_NAME} + BITBUDDY_NAME_WIDTH))
+    [ "$size" -lt "$edge" ] || return 1
+  fi
   [ "$BITBUDDY_COLORS" = 256 ] && _bitbuddy_convert "$track"
-  [ "$rows" -gt 1 ] && back=$'\e['"$((rows - 1))A"
+  printf -v bar '%*s' $((wide + 2)) ''
+  bar=${bar// /─}
+  at=$'\e['"$((edge - wide - 4))G"
+  for ((i = ${#BITBUDDY_LINES[@]} + 3; i < total; i++)); do printf '\n'; done
+  printf '%s\n' "$at$BITBUDDY_TINT╭$bar╮$plain"
+  size=$((edge - size))
+  for ((i = 0; i < ${#BITBUDDY_LINES[@]}; i++)); do
+    text=${BITBUDDY_LINES[i]}
+    printf '%s%s│%s %s%*s %s' "$at" "$BITBUDDY_TINT" "$plain" "$text" $((wide - ${#text})) '' "$BITBUDDY_TINT"
+    # The tail points at the buddy from the last line.
+    if [ $((i + 1)) -eq "${#BITBUDDY_LINES[@]}" ]; then printf '├─%s\n' "$plain"; else printf '│%s\n' "$plain"; fi
+  done
+  printf '%s\n' "$at$BITBUDDY_TINT╰$bar╯$plain"
+  printf '\e[%dG\e[2m%s\e[0m\r' "$size" "$info"
+  # The buddy stands on the same line as the status.
+  [ "$rows" -gt 1 ] && up=$'\e['"$((rows - 1))A"
+  at=$'\e['"$((edge + 2))G"
   if [ -n "$moving" ]; then
     _bitbuddy_clock
     start=$BITBUDDY_RESULT
-    for ((i = 0; i < count - 1; i++)); do
-      wait=${BITBUDDY_DELAYS[from + i]}
-      deadline=$((deadline + wait))
-      if [ -n "$start" ]; then
-        _bitbuddy_clock
-        wait=$((deadline - BITBUDDY_RESULT + start))
-        [ "$wait" -gt 0 ] || continue
-      fi
-      frame=${BITBUDDY_FRAMES[from + i]}
-      if [ "$pad" -gt 0 ]; then frame=$padtext${frame//$'\n'/$'\n'$padtext}; fi
-      printf '%s' "$frame"
-      command sleep "$(printf '%d.%03d' $((wait / 1000)) $((wait % 1000)))"
-      printf '\r%s' "$back"
-    done
+  else
+    from=$((from + count - 1))
+    count=1
   fi
-  frame=${BITBUDDY_FRAMES[from + count - 1]}
-  if [ "$pad" -gt 0 ]; then frame=$padtext${frame//$'\n'/$'\n'$padtext}; fi
-  printf '%s\n' "$frame"
+  for ((i = 0; i < count; i++)); do
+    wait=${BITBUDDY_DELAYS[from + i]}
+    deadline=$((deadline + wait))
+    if [ $((i + 1)) -lt "$count" ] && [ -n "$start" ]; then
+      _bitbuddy_clock
+      wait=$((deadline - BITBUDDY_RESULT + start))
+      [ "$wait" -gt 0 ] || continue
+    fi
+    frame=${BITBUDDY_FRAMES[from + i]}
+    frame=${frame//$'\n'/$'\n'$at}
+    printf '%s' "$up$at$frame"
+    [ $((i + 1)) -lt "$count" ] && command sleep "$(printf '%d.%03d' $((wait / 1000)) $((wait % 1000)))"
+  done
+  printf '\n'
 }
 
 _bitbuddy_prompt() {
   [ -n "${ZSH_VERSION:-}" ] && emulate -L ksh
   local IFS=$' \t\n'
-  local care=$BITBUDDY_CARE fresh='' kind='' commit=0 passed=0 fixed=0 took=0 now began message pose track mood xp entry away=1800
+  local care=$BITBUDDY_CARE fresh='' kind='' commit=0 passed=0 fixed=0 took=0 now began message pose track mood xp entry info brief away=1800
   BITBUDDY_CARE=''
   [ -n "${BASH_VERSION:-}" ] && _bitbuddy_history
   # 146 and 148 mean a command was paused with Ctrl+Z, not that it finished.
@@ -615,16 +668,15 @@ _bitbuddy_prompt() {
   elif [ "$BITBUDDY_JOY" -ge 75 ]; then mood=Happy
   elif [ "$BITBUDDY_ENERGY" -ge 85 ]; then mood=Playful
   fi
-  message="$message  [Lv.$((1 + xp / 100)) $mood | Energy $BITBUDDY_ENERGY | Joy $BITBUDDY_JOY | $((xp % 100))/100 XP]"
-  [ "$BITBUDDY_UNSAVED_STEPS" -gt 0 ] && message="$message  (progress not saved yet)"
-  if [ -n "$BITBUDDY_COLORS" ] && [ "$track" != - ] && _bitbuddy_play "$track" "$fresh" "$BITBUDDY_NAME > $message"; then
-    :
-  elif [ -n "$BITBUDDY_COLORS" ]; then
-    entry=$'\e[38;2;'"${BITBUDDY_RGB}m"
-    [ "$BITBUDDY_COLORS" = 256 ] && entry=$(printf '%s\n' "$entry" | LC_ALL=C command sed "$BITBUDDY_PALETTE")
-    printf '%s\n' "$entry$pose  $BITBUDDY_NAME > $message"$'\e[0m'
-  else
-    printf '%s\n' "$pose  $BITBUDDY_NAME > $message"
+  brief="$BITBUDDY_NAME  Lv.$((1 + xp / 100)) $mood"
+  info="$brief  Energy $BITBUDDY_ENERGY  Joy $BITBUDDY_JOY  $((xp % 100))/100 XP"
+  [ "$BITBUDDY_UNSAVED_STEPS" -gt 0 ] && info="$info  (not saved yet)"
+  if [ -z "$BITBUDDY_COLORS" ] || ! _bitbuddy_play "$track" "$fresh" "$message" "$info" "$brief"; then
+    # Narrow windows and terminals without color get a small plain pose instead.
+    info=${info#"$BITBUDDY_NAME  "}
+    entry=''
+    [ -n "$BITBUDDY_COLORS" ] && entry=$'\e[0m'
+    printf '%s\n' "$BITBUDDY_TINT$pose  $BITBUDDY_NAME > $message  [$info]$entry"
   fi
   return "$BITBUDDY_EXIT"
 }
@@ -746,12 +798,12 @@ _bitbuddy_stop() {
       [ "$PROMPT_COMMAND" = _bitbuddy_prompt ] && unset PROMPT_COMMAND
     fi
   fi
-  for name in now load lock save reached change compare classify before preexec precmd history clock convert play prompt startup edit install uninstall listed start; do
+  for name in now load lock save reached change compare classify before preexec precmd history clock convert wrap play prompt startup edit install uninstall listed start; do
     unset -f "_bitbuddy_$name"
   done
-  for name in VERSION ID NAME POSES MESSAGES RGB TRACKS FIRST COUNT WIDTH ROWS DELAYS FRAMES PALETTE IMPORTED COUNTS UNSAVED_COUNTS BASE_COUNTS \
+  for name in VERSION ID NAME NAME_WIDTH POSES MESSAGES RGB TRACKS FIRST COUNT WIDTH ROWS DELAYS FRAMES PALETTE IMPORTED COUNTS UNSAVED_COUNTS BASE_COUNTS \
     BADGES BADGE_KEYS BADGE_GOALS BADGE_EARNED BASE_XP ENERGY JOY UPDATED ACTIVE STEPS EARNED UNSAVED_STEPS UNSAVED_XP PREVIOUS LEDGER FOLDER FILE \
-    COUNTS_FILE SOURCE STREAK REACTION STARTED GREETED TESTS_FAILED CARE NEW_BADGES REACHED RESULT NOW EXIT PIPEFAIL LINE LAST RAN BEGAN MARK PS0 COLORS CONVERTED; do
+    COUNTS_FILE SOURCE STREAK REACTION STARTED GREETED TESTS_FAILED CARE NEW_BADGES REACHED RESULT NOW EXIT PIPEFAIL LINE LAST RAN BEGAN MARK PS0 COLORS TINT LINES CONVERTED; do
     unset "BITBUDDY_$name"
   done
   unset -f buddy _bitbuddy_stop
@@ -799,7 +851,9 @@ _bitbuddy_start() {
       case ${COLORTERM:-} in truecolor|24bit) BITBUDDY_COLORS=full ;; esac
       case ${TERM_PROGRAM:-} in iTerm.app|vscode|WezTerm|ghostty|WarpTerminal|Hyper) BITBUDDY_COLORS=full ;; esac
       case $TERM in *-direct|xterm-kitty|xterm-ghostty|alacritty) BITBUDDY_COLORS=full ;; esac
-      [ -n "${WT_SESSION:-}" ] && BITBUDDY_COLORS=full ;;
+      [ -n "${WT_SESSION:-}" ] && BITBUDDY_COLORS=full
+      BITBUDDY_TINT=$'\e[38;2;'"${BITBUDDY_RGB}m"
+      [ "$BITBUDDY_COLORS" = 256 ] && BITBUDDY_TINT=$(printf '%s\n' "$BITBUDDY_TINT" | LC_ALL=C command sed "$BITBUDDY_PALETTE") ;;
   esac
   if [ -n "${ZSH_VERSION:-}" ]; then
     zmodload zsh/datetime 2>/dev/null

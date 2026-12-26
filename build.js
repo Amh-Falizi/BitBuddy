@@ -34,6 +34,7 @@ const scripts = [
   'app/sharing.js',
   'app/playback.js',
   'terminal/animation.js',
+  'terminal/small.js',
   'terminal/companion.js',
   'terminal/shell.js',
   'app/pictures.js',

@@ -119,7 +119,9 @@ function draw(canvas,[body,face,hat,color,stage=1],frame,action,mode='preview',i
  const sleepy=action===3
  const lift=[Math.floor(phase/4),[0,1,3,5,6,5,3,1][phase],phase%4<2?0:2,Math.floor(frame%16/8)][action]
  const sway=action===2?[0,1,2,1,0,-1,-2,-1][phase]:0
- let x=27+sway,y=23-lift
+ // The terminal joins rows in pairs, so there the buddy only moves by even steps.
+ const small=mode==='terminal'
+ let x=27+sway,y=small?22-2*Math.floor(lift/2):23-lift
  const source=body===customBody?customPixels(art):null
  const fit=addedPets[parts[0][body]]?.fit||{}
  let turn=0,gaze=0
@@ -138,6 +140,13 @@ function draw(canvas,[body,face,hat,color,stage=1],frame,action,mode='preview',i
      if(palette[key])box(a+i,b+j,1,1,palette[key])
    }))
  }
+ // Each letter covers one pixel across and two down, in step with the terminal's rows.
+ function stampSmall(a,b,rows,palette){
+   const top=2*Math.ceil((y+b)/2)-y
+   rows.forEach((row,j)=>[...row].forEach((key,i)=>{
+     if(palette[key])box(a+i,top+2*j,1,2,palette[key])
+   }))
+ }
  if(mode==='preview'){
    x=27;y=23
    if(!source)round(-11,11,23,2,1,'#111222')
@@ -153,7 +162,7 @@ function draw(canvas,[body,face,hat,color,stage=1],frame,action,mode='preview',i
  if(mode==='portrait'){x=11;y=10}
  if(mode==='body'){x=15;y=16}
  if(mode==='logo'){x=7;y=7}
- const dressed=mode==='preview'||mode==='reaction'
+ const dressed=mode==='preview'||mode==='reaction'||small
  function evolve(layer){
    if(dressed&&!source&&stage>1)drawEvolution(parts[0][body],stage,layer,main,phase,sleepy,box,stamp)
  }
@@ -451,7 +460,7 @@ function draw(canvas,[body,face,hat,color,stage=1],frame,action,mode='preview',i
      separate(ctx,bodyLayer,shade(main,.32))
    }
    x+=gaze
-   drawExpression(parts[0][body],sleepy?1:face,frame%24===20,box,round,stamp,phase)
+   drawExpression(parts[0][body],sleepy?1:face,frame%24===20,box,round,stamp,phase,small?stampSmall:null)
    x-=gaze+turn
    evolve('front')
    x+=turn
