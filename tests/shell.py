@@ -75,7 +75,9 @@ class Window:
         self.home, self.rows, self.columns = home, rows, columns
         environment = {
             'HOME': home.path, 'PATH': home.path + '/bin:' + os.environ['PATH'], 'TERM': 'xterm-256color', 'COLORTERM': 'truecolor',
-            'LANG': 'en_US.UTF-8' if sys.platform == 'darwin' else 'C.UTF-8', 'BASH_SILENCE_DEPRECATION_WARNING': '1', **extra}
+            'LANG': 'en_US.UTF-8' if sys.platform == 'darwin' else 'C.UTF-8', 'BASH_SILENCE_DEPRECATION_WARNING': '1',
+            # Ubuntu's own Zsh setup may stop to ask a question while it prepares completions.
+            'skip_global_compinit': '1', **extra}
         # New Mac windows are login shells, so Bash reads .bash_profile there.
         login = ['-l'] if startup and sys.platform == 'darwin' else []
         quiet = [] if startup else ['-f'] if ZSH else ['--norc', '--noprofile']
@@ -86,12 +88,13 @@ class Window:
             os.execve(SHELL, [SHELL, *quiet, *login, '-i'], environment)
         Window.opened.append(self)
         self.decoder = codecs.getincrementaldecoder('utf8')('replace')
-        self.read(until=None)
+        self.read(prompt=r'[%$#] ?$')
         self.run("PS1='PROMPT> '")
         for command in before: self.run(command)
         if load: self.greeting = self.run('source buddy.sh')
 
-    def read(self, until=PROMPT, quiet=.2, limit=20):
+    def read(self, prompt=re.escape(PROMPT) + '$', quiet=.2, limit=30):
+        """Reads until the shell shows its prompt and falls silent."""
         output, end, last = '', time.time() + limit, time.time()
         while time.time() < end:
             ready, _, _ = select.select([self.fd], [], [], .05)
@@ -101,7 +104,7 @@ class Window:
                 if not data: break
                 output += self.decoder.decode(data)
                 last = time.time()
-            elif time.time() - last > (quiet if until else 1.5) and (until is None or until in output[-80:]): break
+            elif time.time() - last > quiet and re.search(prompt, plain(output[-400:])): break
         else:
             raise AssertionError('no prompt came back after: ' + repr(output[-300:]))
         return output
@@ -182,7 +185,9 @@ def leaves_the_shell_alone():
     window.run('true')
     window.run('(exit 7)')
     assert 'rc=7' in plain(window.run('echo rc=$?')), 'the exit status changed'
-    assert 'unbound' not in window.run('true') and 'not set' not in window.run('true')
+    for command in ('true', 'false', 'true'):
+        output = plain(window.run(command))
+        assert 'unbound' not in output and 'not set' not in output, output
     assert 'KEPT' in plain(window.run('echo a > file; echo b > file || echo KE""PT')), 'noclobber was switched off'
     window.run('set +u')
     window.run('buddy stop')
