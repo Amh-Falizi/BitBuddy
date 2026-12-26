@@ -10,7 +10,7 @@ function showReaction(index){
  examples.forEach((button,i)=>button.setAttribute('aria-pressed',i===index))
  const demo=get('reactionDemo')
  demo.style.setProperty('--buddy',color)
- const loop=reactionLoop(index,'terminal')
+ const loop=reactionLoop(index,terminalMode())
  const canvas=get('reactionCanvas'),art=get('reactionArt')
  canvas.hidden=asciiMode
  art.hidden=!asciiMode
@@ -25,6 +25,7 @@ function showReaction(index){
  get('reactionPrompt').textContent=shellMode?'$ _':'PS > _'
  if(!promptMode)return
  const track=promptFrames(loop)
+ showSizes()
  const delays=promptTiming(loop)
  function render(i){
    if(asciiMode)art.replaceChildren(...asciiParts(loop[i],track))
@@ -33,6 +34,30 @@ function showReaction(index){
  }
  render(0)
 }
+// Letters have no large size, and some ASCII buddies are already small.
+function showSizes(){
+ const tallest=Math.max(...promptLoops().map(loop=>promptFrames(loop).rows))
+ let sizes=terminalSizes
+ if(asciiMode){
+   const chosen=terminalSize
+   terminalSize='medium'
+   const full=Math.max(...promptLoops().map(loop=>promptFrames(loop).rows))
+   terminalSize=chosen
+   const trims=state[0]!==customBody&&!customLoop()&&full>smallLimit()
+   sizes=trims?['small','medium']:[]
+ }
+ const shown=asciiMode&&terminalSize==='large'?'medium':terminalSize
+ get('sizes').hidden=!sizes.length
+ Array.from(get('sizes').children).forEach((button,i)=>{
+   button.hidden=!sizes.includes(terminalSizes[i])
+   button.setAttribute('aria-pressed',terminalSizes[i]===shown)
+ })
+ get('sizeInfo').textContent='Up to '+tallest+' lines tall in the terminal.'
+}
+Array.from(get('sizes').children).forEach((button,i)=>button.onclick=()=>{
+ terminalSize=terminalSizes[i]
+ showReaction(exampleIndex)
+})
 // The same cropped ASCII the terminal shows, in color.
 function asciiParts(frame,{left,top,width,rows}){
  const parts=[]
