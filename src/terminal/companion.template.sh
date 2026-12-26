@@ -26,7 +26,15 @@ BITBUDDY_ID='@ID@'
 BITBUDDY_NAME=@NAME@
 BITBUDDY_NAME_WIDTH=@NAMEWIDTH@
 BITBUDDY_POSES=(@POSES@)
-BITBUDDY_MESSAGES=(@MESSAGES@)
+# What the buddy says. Each reaction has its own run of lines, listed as a start and a count.
+BITBUDDY_MESSAGES=(
+@MESSAGES@
+)
+BITBUDDY_SAYS=(@SAYS@)
+BITBUDDY_CHOICES=(@CHOICES@)
+BITBUDDY_SAID=(-1 -1 -1 -1 -1 -1 -1 -1 -1)
+BITBUDDY_SAYING=''
+BITBUDDY_DICE=$$
 BITBUDDY_RGB='@RGB@'
 # Each track lists its frames as a start and a count.
 BITBUDDY_TRACKS=(@TRACKS@)
@@ -496,6 +504,29 @@ _bitbuddy_convert() {
   BITBUDDY_CONVERTED="$BITBUDDY_CONVERTED|$1|"
 }
 
+# Choose what to say, never the same line twice in a row. After the first one, most plain successes
+# pass quietly. The shell's own RANDOM is left alone.
+_bitbuddy_pick() {
+  [ -n "${ZSH_VERSION:-}" ] && emulate -L ksh
+  local kind=$BITBUDDY_REACTION count last pick
+  count=${BITBUDDY_CHOICES[kind]}
+  last=${BITBUDDY_SAID[kind]}
+  BITBUDDY_DICE=$((((BITBUDDY_DICE + BITBUDDY_NOW) * 1103515245 + 12345) & 2147483647))
+  BITBUDDY_SAYING=''
+  if [ "$kind" -eq 1 ] && [ "$last" -ge 0 ] && [ -z "$BITBUDDY_NEW_BADGES" ] && [ $(((BITBUDDY_DICE >> 8) % 3)) -ne 0 ]; then
+    return 0
+  fi
+  BITBUDDY_DICE=$(((BITBUDDY_DICE * 1103515245 + 12345) & 2147483647))
+  if [ "$last" -ge 0 ] && [ "$count" -gt 1 ]; then
+    pick=$(((BITBUDDY_DICE >> 8) % (count - 1)))
+    [ "$pick" -ge "$last" ] && pick=$((pick + 1))
+  else
+    pick=$(((BITBUDDY_DICE >> 8) % count))
+  fi
+  BITBUDDY_SAID[kind]=$pick
+  BITBUDDY_SAYING=${BITBUDDY_MESSAGES[BITBUDDY_SAYS[kind] + pick]}
+}
+
 # Split a message into lines of at most $2 letters.
 _bitbuddy_wrap() {
   [ -n "${ZSH_VERSION:-}" ] && emulate -L ksh
@@ -516,11 +547,12 @@ _bitbuddy_wrap() {
 }
 
 # Draw the buddy at the right edge with a speech bubble beside it. Takes the track, whether to
-# animate, the message, and a long and a short status line. Fails if it does not fit.
+# animate, the message, and a long and a short status line. Without a message there is no bubble.
+# Fails if it does not fit.
 _bitbuddy_play() {
   [ -n "${ZSH_VERSION:-}" ] && emulate -L ksh
   local track=$1 moving=$2 info=$4 columns=${COLUMNS:-0} lines=${LINES:-0} rows count from i size
-  local room total edge wide=0 bar text up='' at start='' deadline=0 wait frame plain=$'\e[0m'
+  local room total edge wide=0 bar text up='' at start='' deadline=0 wait frame tall plain=$'\e[0m'
   if [ "$columns" -le 0 ] || [ "$lines" -le 0 ]; then
     size=$(command stty size 2>/dev/null)
     lines=${size%% *}
@@ -535,7 +567,9 @@ _bitbuddy_play() {
   [ "$room" -ge 16 ] || return 1
   [ "$room" -gt 40 ] && room=40
   _bitbuddy_wrap "$3" "$room"
-  total=$((${#BITBUDDY_LINES[@]} + 3))
+  tall=0
+  [ -n "$3" ] && tall=$((${#BITBUDDY_LINES[@]} + 2))
+  total=$((tall + 1))
   [ "$rows" -gt "$total" ] && total=$rows
   [ "${lines:-0}" -gt $((total + 1)) ] || return 1
   for text in "${BITBUDDY_LINES[@]}"; do
@@ -551,16 +585,16 @@ _bitbuddy_play() {
   printf -v bar '%*s' $((wide + 2)) ''
   bar=${bar// /─}
   at=$'\e['"$((edge - wide - 4))G"
-  for ((i = ${#BITBUDDY_LINES[@]} + 3; i < total; i++)); do printf '\n'; done
-  printf '%s\n' "$at$BITBUDDY_TINT╭$bar╮$plain"
+  for ((i = tall + 1; i < total; i++)); do printf '\n'; done
+  [ "$tall" -gt 0 ] && printf '%s\n' "$at$BITBUDDY_TINT╭$bar╮$plain"
   size=$((edge - size))
-  for ((i = 0; i < ${#BITBUDDY_LINES[@]}; i++)); do
+  for ((i = 0; i < tall - 2; i++)); do
     text=${BITBUDDY_LINES[i]}
     printf '%s%s│%s %s%*s %s' "$at" "$BITBUDDY_TINT" "$plain" "$text" $((wide - ${#text})) '' "$BITBUDDY_TINT"
     # The tail points at the buddy from the last line.
     if [ $((i + 1)) -eq "${#BITBUDDY_LINES[@]}" ]; then printf '├─%s\n' "$plain"; else printf '│%s\n' "$plain"; fi
   done
-  printf '%s\n' "$at$BITBUDDY_TINT╰$bar╯$plain"
+  [ "$tall" -gt 0 ] && printf '%s\n' "$at$BITBUDDY_TINT╰$bar╯$plain"
   printf '\e[%dG\e[2m%s\e[0m\r' "$size" "$info"
   # The buddy stands on the same line as the status.
   [ "$rows" -gt 1 ] && up=$'\e['"$((rows - 1))A"
@@ -641,6 +675,7 @@ _bitbuddy_prompt() {
       BITBUDDY_GREETED=1
     fi
   fi
+  if [ -n "$fresh" ] || [ -z "$BITBUDDY_STARTED" ]; then _bitbuddy_pick; fi
   BITBUDDY_STARTED=1
   BITBUDDY_RAN=''
   xp=$((BITBUDDY_BASE_XP + BITBUDDY_EARNED))
@@ -652,7 +687,7 @@ _bitbuddy_prompt() {
     esac
   done
   pose=${BITBUDDY_POSES[BITBUDDY_REACTION]}
-  message=${BITBUDDY_MESSAGES[BITBUDDY_REACTION]}
+  message=$BITBUDDY_SAYING
   track=${BITBUDDY_TRACKS[BITBUDDY_REACTION]}
   if [ -n "$care" ]; then
     pose=${BITBUDDY_POSES[0]}
@@ -676,7 +711,7 @@ _bitbuddy_prompt() {
     info=${info#"$BITBUDDY_NAME  "}
     entry=''
     [ -n "$BITBUDDY_COLORS" ] && entry=$'\e[0m'
-    printf '%s\n' "$BITBUDDY_TINT$pose  $BITBUDDY_NAME > $message  [$info]$entry"
+    printf '%s\n' "$BITBUDDY_TINT$pose  $BITBUDDY_NAME${message:+ > $message}  [$info]$entry"
   fi
   return "$BITBUDDY_EXIT"
 }
@@ -798,10 +833,10 @@ _bitbuddy_stop() {
       [ "$PROMPT_COMMAND" = _bitbuddy_prompt ] && unset PROMPT_COMMAND
     fi
   fi
-  for name in now load lock save reached change compare classify before preexec precmd history clock convert wrap play prompt startup edit install uninstall listed start; do
+  for name in now load lock save reached change compare classify before preexec precmd history clock convert pick wrap play prompt startup edit install uninstall listed start; do
     unset -f "_bitbuddy_$name"
   done
-  for name in VERSION ID NAME NAME_WIDTH POSES MESSAGES RGB TRACKS FIRST COUNT WIDTH ROWS DELAYS FRAMES PALETTE IMPORTED COUNTS UNSAVED_COUNTS BASE_COUNTS \
+  for name in VERSION ID NAME NAME_WIDTH POSES MESSAGES SAYS CHOICES SAID SAYING DICE RGB TRACKS FIRST COUNT WIDTH ROWS DELAYS FRAMES PALETTE IMPORTED COUNTS UNSAVED_COUNTS BASE_COUNTS \
     BADGES BADGE_KEYS BADGE_GOALS BADGE_EARNED BASE_XP ENERGY JOY UPDATED ACTIVE STEPS EARNED UNSAVED_STEPS UNSAVED_XP PREVIOUS LEDGER FOLDER FILE \
     COUNTS_FILE SOURCE STREAK REACTION STARTED GREETED TESTS_FAILED CARE NEW_BADGES REACHED RESULT NOW EXIT PIPEFAIL LINE LAST RAN BEGAN MARK PS0 COLORS TINT LINES CONVERTED; do
     unset "BITBUDDY_$name"

@@ -2,11 +2,11 @@ const tabs=[...document.querySelectorAll('nav button')]
 let asciiMode=false
 const nickname=get('nickname'),personality=get('personality')
 const traits=[
- {name:'Curious',idle:[0,0,0,0,1,0],lines:['What does that do?','Can I press it?','Ooh, a clue!']},
- {name:'Sleepy',idle:[0,0,3,3,3,3],lines:['Five more minutes...','Zzz...','Dreaming of snacks.']},
- {name:'Chaotic',idle:[2,1,0,1,2,1],lines:['Wheeee!','I have a plan. Maybe.','Do it again!']},
- {name:'Grumpy',idle:[0,0,0,3,0,0],lines:['Hmph.','Too many tabs.','Fine. I like it.']},
- {name:'Affectionate',idle:[0,2,0,0,2,0],lines:['Hi, favorite human!','Proud of you <3','Have a tiny hug.']}
+ {name:'Curious',idle:[0,0,0,0,1,0],lines:['What does that do?','Can I press it?','Ooh, a clue!','What is behind that window?','Why is it called a cursor?','I found a pixel!','What are you making?','Do keys have feelings?','Is this the inside of a computer?','Tell me a fact!']},
+ {name:'Sleepy',idle:[0,0,3,3,3,3],lines:['Five more minutes...','Zzz...','Dreaming of snacks.','So warm in here.','Yawn. Carry on.','Is it bedtime yet?','I am only resting my eyes.','Shh. Quiet typing, please.','Counting sheep. Lost count.','This is a good spot.']},
+ {name:'Chaotic',idle:[2,1,0,1,2,1],lines:['Wheeee!','I have a plan. Maybe.','Do it again!','What does THIS button do?','I bit a semicolon!','Race you to the corner!','I hid something. Good luck!','Louder! Faster! Sparklier!','Gravity is a suggestion!','I renamed myself twice today!']},
+ {name:'Grumpy',idle:[0,0,0,3,0,0],lines:['Hmph.','Too many tabs.','Fine. I like it.','Stop staring.','Is it over yet?','I was here first.','That color again?','Back in my day, we had 16 colors.','No, I am not smiling.','You may pet me. Once.']},
+ {name:'Affectionate',idle:[0,2,0,0,2,0],lines:['Hi, favorite human!','Proud of you <3','Have a tiny hug.','You look nice today!','I am glad you are here.','Did you eat something yet?','We make a good team.','You are my favorite tab.','Take your time. I will wait.','Sending you a warm thought <3']}
 ]
 for(const trait of traits)personality.add(new Option(trait.name,trait.name))
 function trait(){

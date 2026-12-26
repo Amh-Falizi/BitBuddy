@@ -17,7 +17,13 @@ ${promptTracks(encoded)}
         Name = $data[0]
         NameWidth = ${textWidth(name)}
         Poses = $data[1..9]
-        Messages = $data[10..18]
+        # Each reaction has its own run of messages, listed as a start and a count.
+        Messages = $data[10..($data.Count - 1)]
+        Says = @(${lineStarts(messages).join(',')})
+        Choices = @(${messages.map(lines=>lines.length).join(',')})
+        Said = @(-1) * ${messages.length}
+        Saying = ''
+        Dice = New-Object Random
         Streak = 0
         LastId = $null
         Reaction = 0
@@ -311,7 +317,26 @@ ${promptTracks(encoded)}
         $buddy.CareMessage = if ($removed) { 'Uninstalled. Your progress is still saved.' } else { 'I was not installed in this profile.' }
     }
 
-    # Draw the buddy at the right edge with a speech bubble beside it. Returns false if it does not fit.
+    # Choose what to say, never the same line twice in a row. After the first one, most plain successes
+    # pass quietly.
+    $global:BitBuddySessionV3.Pick = {
+        $buddy = $global:BitBuddySessionV3
+        $kind = $buddy.Reaction
+        $last = $buddy.Said[$kind]
+        $buddy.Saying = ''
+        if ($kind -eq 1 -and $last -ge 0 -and !$buddy.NewBadges -and $buddy.Dice.Next(3) -ne 0) { return }
+        if ($last -ge 0 -and $buddy.Choices[$kind] -gt 1) {
+            $pick = $buddy.Dice.Next($buddy.Choices[$kind] - 1)
+            if ($pick -ge $last) { $pick++ }
+        } else {
+            $pick = $buddy.Dice.Next($buddy.Choices[$kind])
+        }
+        $buddy.Said[$kind] = $pick
+        $buddy.Saying = $buddy.Messages[$buddy.Says[$kind] + $pick]
+    }
+
+    # Draw the buddy at the right edge with a speech bubble beside it. Without a message there is no
+    # bubble. Returns false if it does not fit.
     $global:BitBuddySessionV3.Play = {
         param($Track, [bool]$Moving, [string]$Text, [string]$Info, [string]$Brief)
         $buddy = $global:BitBuddySessionV3
@@ -328,7 +353,8 @@ ${promptTracks(encoded)}
             else { $line = $word }
         }
         $lines.Add($line)
-        $total = [Math]::Max($Track.Rows, $lines.Count + 3)
+        $tall = if ($Text) { $lines.Count + 2 } else { 0 }
+        $total = [Math]::Max($Track.Rows, $tall + 1)
         if ($size.Height -le $total + 1) { return $false }
         $extra = $buddy.NameWidth - $buddy.Name.Length
         if ($Info.Length + $extra -ge $edge) { $Info = $Brief }
@@ -342,14 +368,14 @@ ${promptTracks(encoded)}
         $wide = ($lines | Measure-Object -Property Length -Maximum).Maximum
         $bar = [string][char]0x2500 * ($wide + 2)
         $at = "$esc[" + ($edge - $wide - 4) + 'G' + $tint
-        $bubble = $newLine * ($total - $lines.Count - 3)
-        $bubble += $at + [char]0x256D + $bar + [char]0x256E + $plain + $newLine
-        for ($i = 0; $i -lt $lines.Count; $i++) {
+        $bubble = $newLine * ($total - $tall - 1)
+        if ($Text) { $bubble += $at + [char]0x256D + $bar + [char]0x256E + $plain + $newLine }
+        for ($i = 0; $i -lt $tall - 2; $i++) {
             # The tail points at the buddy from the last line.
             $end = if ($i -eq $lines.Count - 1) { [string][char]0x251C + [char]0x2500 } else { $side }
             $bubble += $at + $side + $plain + ' ' + $lines[$i].PadRight($wide) + ' ' + $tint + $end + $plain + $newLine
         }
-        $bubble += $at + [char]0x2570 + $bar + [char]0x256F + $plain + $newLine
+        if ($Text) { $bubble += $at + [char]0x2570 + $bar + [char]0x256F + $plain + $newLine }
         $bubble += "$esc[" + ($edge - $Info.Length - $extra) + "G$esc[2m" + $Info + $plain + [char]13
         Write-Host -NoNewline $bubble
         # The buddy stands on the same line as the status.
@@ -419,9 +445,10 @@ ${promptTracks(encoded)}
         }
         $xp = $buddy.BaseXP + $buddy.Earned - [long]$buddy.Imported[$buddy.Ledger]
         if ($null -ne $last) { $buddy.LastId = $last.Id }
+        if ($newCommand -or !$buddy.Started) { & $buddy.Pick }
         $buddy.Started = $true
         $pose = $buddy.Poses[$buddy.Reaction]
-        $message = $buddy.Messages[$buddy.Reaction]
+        $message = $buddy.Saying
         $track = $buddy.Tracks[$buddy.Reaction]
         if ($careMessage) {
             $message = $careMessage
@@ -442,8 +469,9 @@ ${promptTracks(encoded)}
         if ($buddy.UnsavedSteps -gt 0) { $info += '  (not saved yet)' }
         if ($Host.UI.SupportsVirtualTerminal -and (& $buddy.Play $track $newCommand $message ($brief + $info) $brief)) { return $normalPrompt }
         # Narrow windows and terminals without color get a small plain pose instead.
-        $message += '  [' + $brief.Substring($buddy.Name.Length + 2) + $info + ']'
-        $line = $pose + '  ' + $buddy.Name + ' > ' + $message
+        $line = $pose + '  ' + $buddy.Name
+        if ($message) { $line += ' > ' + $message }
+        $line += '  [' + $brief.Substring($buddy.Name.Length + 2) + $info + ']'
         if ($Host.UI.SupportsVirtualTerminal) {
             $esc = [char]27
             $line = "$esc[38;2;${rgb}m" + $line + "$esc[0m"

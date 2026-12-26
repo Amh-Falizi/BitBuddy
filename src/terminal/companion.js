@@ -1,10 +1,3 @@
-const responses={
- Curious:['What comes next?','What went wrong?','Worth the wait?','Three wins! What next?','Saved! What shall we build next?','All green! What else works?','Ooh, which test broke?','You are back! What did you find?'],
- Sleepy:['Done. Nap time?','Oops... I am awake!','I had a whole nap.','Three wins before bed!','Committed. Pillow time?','Tests pass. Sweet dreams.','Tests failed... five more minutes?','Oh! I was napping too.'],
- Chaotic:['BOOM! Nailed it!','Plot twist! Try again.','That took forever!','Triple combo!','COMMITTED! No take-backs!','ALL GREEN! Party time!','Tests went KABOOM!','You are back! Chaos resumes!'],
- Grumpy:['Fine. That worked.','Called it.','Finally.','Three in a row. Decent.','Committed. About time.','Tests pass. Suspicious.','Tests failed. Naturally.','Oh. You again.'],
- Affectionate:['Proud of you <3','We can fix this <3','You were so patient!','Three cheers for you!','Lovely commit! <3','All passing! So proud <3','We will fix those tests <3','I missed you! <3']
-}
 // How many terminal columns a name takes. Emoji and East Asian characters take two.
 function textWidth(text){
  return Array.from(text).reduce((sum,char)=>sum+(/\p{Mark}|\u200d|\ufe0f/u.test(char)?0:/[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Emoji_Presentation}/u.test(char)?2:1),0)
@@ -12,7 +5,7 @@ function textWidth(text){
 // Poses are the plain fallback for terminals that are too narrow or have no color.
 function companionData(){
  const [body,face,hat,color]=state
- const messages=['Ready!'].concat(responses[personality.value])
+ const messages=voiceLines()
  if(body===customBody){
    const compact=asciiRows(artwork.ascii).join('\n')
    return {poses:Array(9).fill(compact),messages,name:buddyName()||'Buddy',color:colors[color]}
@@ -128,6 +121,10 @@ function promptTracks(encoded){
  }
  return [...definitions,...assignments].join('\n')
 }
+// Where each reaction's lines start once all lists are joined.
+function lineStarts(lists){
+ return lists.map((_,i)=>lists.slice(0,i).flat().length)
+}
 function companionScript(){
  const {poses,messages,name,color}=companionData()
  const progress=rested(stats)
@@ -141,6 +138,6 @@ function companionScript(){
    .map(entry=>"@{ Name = '"+entry.name+"'; Key = "+countKeys.indexOf(entry.key)+'; Goal = '+entry.goal+'; Earned = $'+validBadges(progress.badges).includes(entry.id)+' }').join(',\n            ')
  const rgb=color.slice(1).match(/../g).map(hex=>parseInt(hex,16)).join(';')
  // Encode display strings as data, including names with quotes and PowerShell metacharacters.
- const strings=[name,...poses,...messages].map(encoded)
+ const strings=[name,...poses,...messages.flat()].map(encoded)
  return `{{terminal/companion.template.ps1}}`.replaceAll('\n','\r\n')
 }

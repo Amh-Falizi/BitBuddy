@@ -2,7 +2,7 @@ let promptMode=true
 // Macs and Linux computers start on Bash and Zsh.
 let shellMode=/Mac|Linux/.test(navigator.platform)
 const examples=Array.from(get('examples').children)
-let exampleIndex=0,reactionTimer
+let exampleIndex=0,reactionTimer,exampleLine=''
 function showReaction(index){
  clearTimeout(reactionTimer)
  exampleIndex=index
@@ -20,7 +20,9 @@ function showReaction(index){
  const kind=override?'Reaction loop':customLoop()?'Custom loop':state[0]===customBody?'My drawing':
    loop.length>1?species[state[0]-firstNew][3]:slots.some(category=>equipped(category)!==none)?'Wardrobe pose':lookOf(stats,look)>1?'Evolved pose':'Built-in pose'
  get('reactionInfo').textContent=kind+(loop.length>1?' · Plays once, up to 0.8 seconds.':'')+' Save your buddy to keep edits.'
- get('reactionLine').textContent=messages[index+1]
+ // Keep the line while comparing sizes. Choosing a reaction shows another one.
+ if(!messages[index+1].includes(exampleLine))exampleLine=nextLine(messages[index+1])
+ get('reactionLine').textContent=exampleLine
  get('reactionStatus').textContent=name+'  Lv.'+levelOf(stats)+' '+moodOf(stats)
  get('reactionPrompt').textContent=shellMode?'$ _':'PS > _'
  if(!promptMode)return
@@ -76,7 +78,10 @@ get('resetReaction').onclick=()=>{
  showReaction(exampleIndex)
 }
 get('guide').onclose=()=>clearTimeout(reactionTimer)
-examples.forEach((button,i)=>button.onclick=()=>showReaction(i))
+examples.forEach((button,i)=>button.onclick=()=>{
+ exampleLine=nextLine(companionData().messages[i+1],exampleLine)
+ showReaction(i)
+})
 function exportMode(companion){
  promptMode=companion
  get('saveReminder').hidden=!!currentId

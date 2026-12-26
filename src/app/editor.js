@@ -1,3 +1,18 @@
+// Pick a line at random, but never the one just said.
+function nextLine(lines,last){
+ const others=lines.filter(line=>line!==last)
+ return others.length?others[Math.floor(Math.random()*others.length)]:lines[0]
+}
+let idleLine='',idleTurn=-1
+// The buddy says something new every 16 frames, or at once when its personality changes.
+function idleSaying(){
+ const turn=Math.floor(tick/16)
+ if(turn!==idleTurn||!trait().lines.includes(idleLine)){
+   idleTurn=turn
+   idleLine=nextLine(trait().lines,idleLine)
+ }
+ return idleLine
+}
 function preview(){
  const selectedPet=species[state[0]-firstNew]
  const bodyLabel=state[0]===customBody?'My drawing':parts[0][state[0]]
@@ -5,7 +20,7 @@ function preview(){
  get('speaker').textContent=(buddyName()||'Buddy')+' >'
  const mood=moodOf(stats)
  const lines={Exhausted:'A snack would help...',Sleepy:'Time for a nap?',Lonely:'Could I have a pat?',Thrilled:'Best day ever!',Playful:'Play a round with me?',Happy:'Happy to be here!'}
- get('saying').textContent=interaction?.message||(tick<16&&lines[mood])||trait().lines[Math.floor(tick/16)%3]
+ get('saying').textContent=interaction?.message||(tick<16&&lines[mood])||idleSaying()
  const frame=customLoop()?.[tick]
  const pose=interaction?currentPose(interaction.face):currentPose()
  const action=interaction?.motion??(motion.value==='Idle'&&stats.energy<20?3:actionAt(tick))
