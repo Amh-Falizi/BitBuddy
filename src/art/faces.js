@@ -31,7 +31,27 @@ const mouths={
  tongue:'xxxxx/.xrr./..rr.',tilt:'xxxr./...r.',
  curl:'x.....x/xx.x.xx/.xx.xx.'
 }
-function drawExpression(pet,mood,blink,box,round,stamp,phase=0){
+// Simpler faces for the small terminal buddy, in the order of the Face tab.
+const smallEyes=['wx/xx','.../xxx','wx/xx','.x./x.x','xx./.xx','xwx/xxx']
+const smallMouths=['x.x/.x.','xxx','xx','xxxxx/.rrr.','xxxxx','xx/xx']
+function drawSmallFace(mood,blink,gap,level,lip,palette,beak,stampSmall){
+ for(const side of [-1,1]){
+   let pattern=smallEyes[blink?1:mood]
+   if(mood===2&&side<0&&!blink)pattern='.../xxx'
+   const rows=pattern.split('/')
+   const left=Math.round(side*gap-rows[0].length/2+(side<0?0:.01))
+   stampSmall(left,level-1,side<0?rows:rows.map(row=>[...row].reverse().join('')),palette)
+ }
+ const mouth=(beak?(mood===3||mood===5?'ooo/oxo':mood===1?'ooo':'ooo/.o.'):smallMouths[mood]).split('/')
+ stampSmall(-Math.floor(mouth[0].length/2),Math.max(lip,level+1),mouth,palette)
+}
+function drawExpression(pet,mood,blink,box,round,stamp,phase=0,stampSmall=null){
+ if(pet==='Coffee Cup'&&stampSmall){
+   box(-6,1,2,1,pink)
+   box(5,1,2,1,pink)
+   drawSmallFace(mood,blink,3.5,-1,1,{x:ink,w:'#fff',r:'#FF5378'},false,stampSmall)
+   return
+ }
  if(pet==='Coffee Cup'){
    for(const a of [-4,3]){
      if(blink||mood===1)box(a,-1,2,1,ink)
@@ -129,6 +149,14 @@ function drawExpression(pet,mood,blink,box,round,stamp,phase=0){
    default:
      lip=feature.lip??1
      feature.paint?.({box,round,stamp,palette,mood,blink,phase})
+ }
+ if(stampSmall){
+   const eye=feature.eye
+   const mouth=mouths[feature.mouth[0]]
+   // Keep each buddy's own eye color.
+   const tint=['g','r','c'].find(key=>eye.includes(key))
+   drawSmallFace(mood,blink,feature.gap,level,lip,{...palette,w:palette.x===ink?palette[tint]||cream:palette.x},mouth.includes('o'),stampSmall)
+   return
  }
  for(const side of [-1,1]){
    let pattern=feature.eye

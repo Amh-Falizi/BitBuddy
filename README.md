@@ -22,8 +22,8 @@ Design, evolve, or draw your own companion in the browser, then export it straig
 ## Why BitBuddy?
 
 * **No setup or runtime bloat:** Exports a plain, readable shell script for **PowerShell**, **Bash** (including macOS Bash 3.2), and **Zsh**. No `npm`, Python, background daemon, or account required.
-* **Reacts to your real workflow:** Your buddy sits above your prompt and responds to command success/errors, slow commands, streaks, `git commit`s, test runs, and returning after time away.
-* **Full creative studio:** Pick from **18 built-in species** (or draw your own in Pixel or ASCII mode), customize colors, personalities, hats, capes, and accessories, and animate frames.
+* **Reacts to your real workflow:** Your buddy sits at the right edge of the terminal, talks in a speech bubble, and responds to command success/errors, slow commands, streaks, `git commit`s, test runs, and returning after time away.
+* **Full creative studio:** Pick from **30 built-in species** (or draw your own in Pixel or ASCII mode), customize colors, personalities, hats, capes, and accessories, and animate frames.
 * **Evolutions & two-way care:** Feed, pet, and play with your buddy in the terminal, sync XP back into the browser app, and unlock **Stage 2 (Lv 6)** and **Stage 3 (Lv 14)** evolutions.
 * **GIF & picture export:** Save transparent, light, or dark animated GIFs and snapshots of your buddy.
 

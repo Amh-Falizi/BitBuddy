@@ -9,12 +9,13 @@
         throw 'A BitBuddy session name is already in use.'
     }
     $tracks = @{}
-${promptTracks(encoded,rgb)}
+${promptTracks(encoded)}
     $global:BitBuddySessionV3 = @{
         Tracks = $tracks
         BitBuddyVersion = 4
         Original = $function:prompt
         Name = $data[0]
+        NameWidth = ${textWidth(name)}
         Poses = $data[1..9]
         Messages = $data[10..18]
         Streak = 0
@@ -228,7 +229,7 @@ ${promptTracks(encoded,rgb)}
 
     $global:BitBuddySessionV3.BadgeText = {
         $names = $global:BitBuddySessionV3.NewBadges
-        if ($names) { '  * Achievement: ' + ($names -join ', ') + '! +' + (${badgeXP} * $names.Count) + ' XP when you import *' }
+        if ($names) { ' Achievement: ' + ($names -join ', ') + '! +' + (${badgeXP} * $names.Count) + ' XP when you import.' }
     }
 
     function global:Get-BuddyProgress {
@@ -310,6 +311,66 @@ ${promptTracks(encoded,rgb)}
         $buddy.CareMessage = if ($removed) { 'Uninstalled. Your progress is still saved.' } else { 'I was not installed in this profile.' }
     }
 
+    # Draw the buddy at the right edge with a speech bubble beside it. Returns false if it does not fit.
+    $global:BitBuddySessionV3.Play = {
+        param($Track, [bool]$Moving, [string]$Text, [string]$Info, [string]$Brief)
+        $buddy = $global:BitBuddySessionV3
+        $size = $Host.UI.RawUI.WindowSize
+        # The last column stays free, so no terminal wraps the art.
+        $edge = $size.Width - $Track.Width - 2
+        $room = [Math]::Min(40, $edge - 5)
+        if ($room -lt 16) { return $false }
+        $lines = New-Object Collections.Generic.List[string]
+        $line = ''
+        foreach ($word in $Text.Split([char[]]@(' '), [StringSplitOptions]::RemoveEmptyEntries)) {
+            if ($line -and $line.Length + $word.Length + 1 -gt $room) { $lines.Add($line); $line = $word }
+            elseif ($line) { $line += ' ' + $word }
+            else { $line = $word }
+        }
+        $lines.Add($line)
+        $total = [Math]::Max($Track.Rows, $lines.Count + 3)
+        if ($size.Height -le $total + 1) { return $false }
+        $extra = $buddy.NameWidth - $buddy.Name.Length
+        if ($Info.Length + $extra -ge $edge) { $Info = $Brief }
+        if ($Info.Length + $extra -ge $edge) { return $false }
+        $esc = [string][char]27
+        $newLine = [string][char]13 + [char]10
+        $plain = "$esc[0m"
+        $tint = "$esc[38;2;${rgb}m"
+        # Box characters by number, so the script works in any file encoding.
+        $side = [string][char]0x2502
+        $wide = ($lines | Measure-Object -Property Length -Maximum).Maximum
+        $bar = [string][char]0x2500 * ($wide + 2)
+        $at = "$esc[" + ($edge - $wide - 4) + 'G' + $tint
+        $bubble = $newLine * ($total - $lines.Count - 3)
+        $bubble += $at + [char]0x256D + $bar + [char]0x256E + $plain + $newLine
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            # The tail points at the buddy from the last line.
+            $end = if ($i -eq $lines.Count - 1) { [string][char]0x251C + [char]0x2500 } else { $side }
+            $bubble += $at + $side + $plain + ' ' + $lines[$i].PadRight($wide) + ' ' + $tint + $end + $plain + $newLine
+        }
+        $bubble += $at + [char]0x2570 + $bar + [char]0x256F + $plain + $newLine
+        $bubble += "$esc[" + ($edge - $Info.Length - $extra) + "G$esc[2m" + $Info + $plain + [char]13
+        Write-Host -NoNewline $bubble
+        # The buddy stands on the same line as the status.
+        $at = "$esc[" + ($edge + 2) + 'G'
+        $up = if ($Track.Rows -gt 1) { "$esc[" + ($Track.Rows - 1) + 'A' } else { '' }
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $deadline = 0
+        for ($i = 0; $i -lt $Track.Frames.Count; $i++) {
+            $final = $i -eq ($Track.Frames.Count - 1)
+            $deadline += $Track.Delays[$i]
+            if (!$final -and (!$Moving -or $clock.ElapsedMilliseconds -ge $deadline)) { continue }
+            Write-Host -NoNewline ($up + $at + $Track.Frames[$i].Replace($newLine, $newLine + $at))
+            if (!$final) {
+                $wait = [int]($deadline - $clock.ElapsedMilliseconds)
+                if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
+            }
+        }
+        Write-Host ''
+        $true
+    }
+
     function global:prompt {
         $succeeded = $?
         $buddy = $global:BitBuddySessionV3
@@ -376,33 +437,12 @@ ${promptTracks(encoded,rgb)}
             elseif ($buddy.Energy -ge 85) { 'Playful' }
             else { 'Content' }
         $level = 1 + [Math]::Floor($xp / 100)
-        $message += "  [Lv.$level $mood | Energy $($buddy.Energy) | Joy $($buddy.Happiness) | $($xp % 100)/100 XP]"
-        if ($buddy.UnsavedSteps -gt 0) { $message += '  (progress not saved yet)' }
-        if ($track) {
-            $esc = [char]27
-            $size = $Host.UI.RawUI.WindowSize
-            $fits = $size.Width -gt $track.Width -and $size.Height -gt ($track.Rows + 1)
-            if ($Host.UI.SupportsVirtualTerminal -and $fits) {
-                $clock = [Diagnostics.Stopwatch]::StartNew()
-                $deadline = 0
-                $rewind = ""
-                if ($track.Rows -gt 1) { $rewind = "$esc[" + ($track.Rows - 1) + "A" }
-                for ($i = 0; $i -lt $track.Frames.Count; $i++) {
-                    $final = $i -eq ($track.Frames.Count - 1)
-                    $deadline += $track.Delays[$i]
-                    if (!$final -and (!$newCommand -or $clock.ElapsedMilliseconds -ge $deadline)) { continue }
-                    Write-Host -NoNewline $track.Frames[$i]
-                    if (!$final) {
-                        $wait = [int]($deadline - $clock.ElapsedMilliseconds)
-                        if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
-                        Write-Host -NoNewline ([char]13 + $rewind)
-                    }
-                }
-                Write-Host ""
-                Write-Host ($buddy.Name + ' > ' + $message)
-                return $normalPrompt
-            }
-        }
+        $brief = $buddy.Name + "  Lv.$level $mood"
+        $info = "  Energy $($buddy.Energy)  Joy $($buddy.Happiness)  $($xp % 100)/100 XP"
+        if ($buddy.UnsavedSteps -gt 0) { $info += '  (not saved yet)' }
+        if ($Host.UI.SupportsVirtualTerminal -and (& $buddy.Play $track $newCommand $message ($brief + $info) $brief)) { return $normalPrompt }
+        # Narrow windows and terminals without color get a small plain pose instead.
+        $message += '  [' + $brief.Substring($buddy.Name.Length + 2) + $info + ']'
         $line = $pose + '  ' + $buddy.Name + ' > ' + $message
         if ($Host.UI.SupportsVirtualTerminal) {
             $esc = [char]27
