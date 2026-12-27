@@ -2,3 +2,7 @@
 backups/
 # Buddies exported for the tests
 /buddies/
+# Project notes and pictures that are not part of BitBuddy. Only pictures used in the README belong here.
+/BitBuddy-plan.md
+/pictures/*
+!/pictures/terminal-demo.gif
