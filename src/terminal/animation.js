@@ -50,6 +50,7 @@ function script(){
  const rgb=colors[state[3]].slice(1).match(/../g).map(value=>parseInt(value,16)).join(';')
  return [
    '& {',
+   '    # Made with BitBuddy. Copyright (c) 2026 Amh-Falizi. MIT License: https://github.com/Amh-Falizi/BitBuddy',
    '    $esc = [char]27',
    "    $buddyName = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('"+encodedName+"'))",
    "    $lines = @('"+trait().lines.map(line=>line.replaceAll("'","''")).join("','")+"')",
