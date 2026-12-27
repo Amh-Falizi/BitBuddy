@@ -61,6 +61,7 @@ nav button.active{background:var(--ink);color:white}
 footer{padding:25px 2px;color:#696979;font-size:14px}
 footer button{font-size:14px}
 footer span{display:flex;align-items:center;gap:9px}
+footer a{color:inherit;text-underline-offset:3px}
 dialog{width:min(440px,92%);border:2px solid;border-radius:18px;color:inherit;padding:26px;background:#fffefa;line-height:1.55}
 dialog::backdrop{background:#14152288}
 h2{margin:0;font-size:22px}

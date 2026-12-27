@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Made with BitBuddy. Copyright (c) 2026 Amh-Falizi. MIT License: https://github.com/Amh-Falizi/BitBuddy
 # A BitBuddy animation. Play it with: bash buddy.sh
 [ -n "${ZSH_VERSION:-}" ] && emulate ksh # count lists from 0, like Bash
 name=@NAME@
