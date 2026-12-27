@@ -69,7 +69,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveDraft()
 function identify(id){
  currentId=id
  baseline=snapshot()
- get('save').textContent=id?'Update buddy':'Save buddy'
+ get('save').textContent=id?'Update':'Save'
  get('duplicate').hidden=!id
  unsavedCare=false
  displayStats()

@@ -41,7 +41,7 @@ The lines for each personality are in `src/terminal/lines.js` too. Use plain let
 | `src/styles.css` | Colors and layout |
 | `src/start-theme.js` | Sets light or dark mode before the page appears |
 | `src/art/` | Buddies, faces, items, evolved looks, pixel drawing and ASCII drawing |
-| `src/app/` | Drawing studio, care and achievements, editor, saves, sharing, pictures and export |
+| `src/app/` | Drawing studio, care and achievements, editor, saves, sharing, pictures, export and closing pop-ups |
 | `src/terminal/` | The PowerShell companion, the Bash and Zsh companion, and the animation scripts |
 | `tests/` | Quick checks and real terminal sessions |
 
