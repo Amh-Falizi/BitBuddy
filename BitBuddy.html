@@ -27,7 +27,7 @@ SOFTWARE.
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BitBuddy v10 — Terminal pet builder</title>
+<title>BitBuddy — Terminal pet builder</title>
 <link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAApklEQVR4nGNgGAVo4P/MmP8gPGDmDRoHUOoQss0ZPA7IbYBgEg2gVP/gdQDJeOg7AA2fKncHY2L5VMsFg8YBlOKh6wAJUx0wJmQBIXWjDhj8Dvj/8cp/FEygQFrqHwnGOB2FZt7gdwCuKEB3kIKiERhj8NEdTrVygF4OQA8qQokO3SGELCYYFQPuAIJRQSYm2sJB5wAYgFWzpGKKLR40DhgFDMMdAAA+RkCwufL6XQAAAABJRU5ErkJggg==">
 <style>
 /* Basics */
@@ -4160,7 +4160,7 @@ function showExchange(buddy,importing){
  get('cardDetails').textContent=details.join(' · ')
  get('cardInstructions').textContent=importing?
    'Add a separate copy with its artwork, animations, outfit and care stats. Existing buddies keep their names and progress.':
-   'Send the .bitbuddy.json file to a friend. In BitBuddy v10, they can open My buddies and choose Import buddy. Both art styles, personality, animations, outfit and care stats travel together.'
+   'Send the .bitbuddy.json file to a friend. In BitBuddy, they can open My buddies and choose Import buddy. Both art styles, personality, animations, outfit and care stats travel together.'
  get('addBuddy').hidden=!importing
  get('downloadBuddy').hidden=importing
  get('sendBuddy').hidden=importing||!navigator.share||!navigator.canShare?.({files:[cardFile]})

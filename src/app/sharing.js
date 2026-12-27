@@ -42,7 +42,7 @@ function showExchange(buddy,importing){
  get('cardDetails').textContent=details.join(' · ')
  get('cardInstructions').textContent=importing?
    'Add a separate copy with its artwork, animations, outfit and care stats. Existing buddies keep their names and progress.':
-   'Send the .bitbuddy.json file to a friend. In BitBuddy v10, they can open My buddies and choose Import buddy. Both art styles, personality, animations, outfit and care stats travel together.'
+   'Send the .bitbuddy.json file to a friend. In BitBuddy, they can open My buddies and choose Import buddy. Both art styles, personality, animations, outfit and care stats travel together.'
  get('addBuddy').hidden=!importing
  get('downloadBuddy').hidden=importing
  get('sendBuddy').hidden=importing||!navigator.share||!navigator.canShare?.({files:[cardFile]})
