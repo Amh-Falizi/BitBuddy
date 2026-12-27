@@ -39,7 +39,8 @@ const scripts = [
   'terminal/companion.js',
   'terminal/shell.js',
   'app/pictures.js',
-  'app/export.js'
+  'app/export.js',
+  'app/dialogs.js'
 ]
 const output = path.join(__dirname, 'BitBuddy.html')
 

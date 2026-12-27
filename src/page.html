@@ -13,20 +13,18 @@
 </script>
 <header>
 <div class="brand"><canvas id="logo" width="15" height="13"></canvas>BitBuddy</div>
-<div class="row">
-<button class="btn" id="theme" aria-label="Toggle dark mode"></button>
-<button class="btn" id="shuffle" aria-label="Randomize" title="Randomize" data-icon="shuffle"><span>Randomize</span></button>
+<div class="tools">
+<button class="btn quiet" id="theme" aria-label="Toggle dark mode"></button>
+<button class="btn quiet" id="shuffle" aria-label="Randomize" title="Randomize" data-icon="shuffle"><span>Randomize</span></button>
+<button type="button" class="btn quiet" id="collection">My buddies</button>
+</div>
+<div id="bar">
+<button type="button" class="btn" id="duplicate" hidden>Save as new</button>
+<button class="btn" id="save" form="identity">Save</button>
 <button class="btn primary" id="export" data-icon="download">Export buddy</button>
 </div>
 </header>
 <p id="intro">Like Claude Code's buddy, but you design it, and it lives in your normal PowerShell, Bash or Zsh prompt. <span>Customize it, then hit <b>Export buddy</b> to put it in your terminal.</span></p>
-<form id="identity">
-<label>Buddy name<input id="nickname" required maxlength="22" value="Mochi" autocomplete="off"></label>
-<label>Personality<select id="personality"></select></label>
-<button class="btn primary" id="save">Save buddy</button>
-<button type="button" class="btn" id="duplicate" hidden>Save as new</button>
-<button type="button" class="btn" id="collection">My buddies</button>
-</form>
 <div id="status" role="status"></div>
 <main>
 <section id="terminal" aria-label="Terminal preview">
@@ -42,7 +40,7 @@
 <canvas width="54" height="42" id="pet" aria-label="Animated buddy"></canvas>
 <pre id="ascii" hidden aria-label="Animated ASCII buddy"></pre>
 </div>
-<div id="caption"><b id="speaker"></b> <span id="saying"></span></div>
+<div id="caption"><p><b id="speaker"></b> <span id="saying"></span></p></div>
 <div id="care" aria-label="Buddy care">
 <div id="meters">
 <div style="--fill:#ffbd63"><label for="energy">Energy <span id="energyValue"></span></label><progress id="energy" max="100"></progress></div>
@@ -64,6 +62,10 @@
 </div>
 </section>
 <section class="editor">
+<form id="identity">
+<label>Buddy name<input id="nickname" required maxlength="22" value="Mochi" autocomplete="off"></label>
+<label>Personality<select id="personality"></select></label>
+</form>
 <div class="row"><h1>Customize</h1><button id="editFrames">Edit frames</button><button id="reset" data-icon="reset">Reset</button></div>
 <nav aria-label="Parts"><button data-icon="body">Body</button><button data-icon="face">Face</button><button data-icon="hat">Wardrobe</button></nav>
 <div id="looks" class="formats" role="group" aria-label="Evolution"><button></button><button></button><button></button></div>
