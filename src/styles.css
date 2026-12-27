@@ -149,6 +149,7 @@ nav button:disabled{opacity:.5}
 #outfitHint{display:block;margin-top:12px;font-size:13px}
 footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;font-size:13px;color:var(--soft)}
 footer span{display:flex;align-items:center;gap:9px}
+footer a{color:inherit;text-underline-offset:3px}
 
 /* Pop-ups. The title and close button stay in view while the rest scrolls. */
 dialog{--edge:24px;width:min(440px,94%);max-height:min(860px,calc(100dvh - 40px));padding:0 var(--edge) var(--edge);border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);line-height:1.55;overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 60px #0005}

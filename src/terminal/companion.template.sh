@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Made with BitBuddy. Copyright (c) 2026 Amh-Falizi. MIT License: https://github.com/Amh-Falizi/BitBuddy
 # BitBuddy for Bash (3.2 or later) and Zsh. Load it with: source BitBuddy.sh
 if [ -z "${BASH_VERSION:-}${ZSH_VERSION:-}" ]; then
   echo 'BitBuddy needs Bash or Zsh.'

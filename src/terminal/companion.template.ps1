@@ -1,4 +1,5 @@
 & {
+    # Made with BitBuddy. Copyright (c) 2026 Amh-Falizi. MIT License: https://github.com/Amh-Falizi/BitBuddy
     $data = @('${strings.join("','")}') | ForEach-Object {
         [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_))
     }

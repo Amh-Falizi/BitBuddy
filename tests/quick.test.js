@@ -69,6 +69,13 @@ test('shell variables next to special characters have braces', () => {
   for (const script of [app('shellCompanion()'), app('shellAnimation()')]) assert.doesNotMatch(script, /\$\w+[^\x00-\x7f]/)
 })
 
+test('exported scripts carry the license notice', () => {
+  const app = loadApp()
+  for (const script of ['shellCompanion()', 'shellAnimation()', 'companionScript()', 'script()']) {
+    assert.match(app(script).slice(0, 300), /# Made with BitBuddy\. Copyright .* MIT License: https:/, script)
+  }
+})
+
 test('every hat fits the small size', () => {
   const app = loadApp()
   app("terminalSize='small';stats.xp=100000")
