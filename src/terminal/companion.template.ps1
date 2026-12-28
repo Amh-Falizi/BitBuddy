@@ -388,7 +388,14 @@ ${promptTracks(encoded)}
             $final = $i -eq ($Track.Frames.Count - 1)
             $deadline += $Track.Delays[$i]
             if (!$final -and (!$Moving -or $clock.ElapsedMilliseconds -ge $deadline)) { continue }
-            Write-Host -NoNewline ($up + $at + $Track.Frames[$i].Replace($newLine, $newLine + $at))
+            # Spaces around the picture move it and clear where it was.
+            $before = ' ' * ($Track.Side - $Track.Left[$i])
+            $after = ' ' * $Track.Left[$i]
+            $blank = ' ' * $Track.Width
+            $picture = ($blank + $newLine + $at) * ($Track.Lift - $Track.Up[$i])
+            $picture += $before + $Track.Frames[$i].Replace($newLine, $after + $newLine + $at + $before) + $after
+            $picture += ($newLine + $at + $blank) * $Track.Up[$i]
+            Write-Host -NoNewline ($up + $at + $picture)
             if (!$final) {
                 $wait = [int]($deadline - $clock.ElapsedMilliseconds)
                 if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }

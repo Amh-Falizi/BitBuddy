@@ -18,7 +18,7 @@ function showReaction(index){
  const override=!!loops[reactionKey(index)]
  get('resetReaction').hidden=!override
  const kind=override?'Reaction loop':customLoop()?'Custom loop':state[0]===customBody?'My drawing':
-   loop.length>1?species[state[0]-firstNew][3]:slots.some(category=>equipped(category)!==none)?'Wardrobe pose':lookOf(stats,look)>1?'Evolved pose':'Built-in pose'
+   reactionMove(index).name
  get('reactionInfo').textContent=kind+(loop.length>1?' · Plays once, up to 0.8 seconds.':'')+' Save your buddy to keep edits.'
  // Keep the line while comparing sizes. Choosing a reaction shows another one.
  if(!messages[index+1].includes(exampleLine))exampleLine=nextLine(messages[index+1])
@@ -30,7 +30,11 @@ function showReaction(index){
  showSizes()
  const delays=promptTiming(loop)
  function render(i){
-   if(asciiMode)art.replaceChildren(...asciiParts(loop[i],track))
+   if(asciiMode){
+     const [left,up]=track.moves[i]
+     art.replaceChildren(...asciiParts(loop[i],track.crop))
+     art.style.transform='translate('+-left+'ch,'+-1.2*up+'em)'
+   }
    else drawSmall(canvas,track.cells[i])
    if(i+1<loop.length)reactionTimer=setTimeout(()=>render(i+1),delays[i])
  }
@@ -43,7 +47,7 @@ function showSizes(){
  if(asciiMode){
    const chosen=terminalSize
    terminalSize='medium'
-   const full=Math.max(...promptLoops().map(loop=>promptFrames(loop).rows))
+   const full=Math.max(...promptLoops().map(loop=>promptFrames(loop).crop.rows))
    terminalSize=chosen
    const trims=state[0]!==customBody&&!customLoop()&&full>smallLimit()
    sizes=trims?['small','medium']:[]

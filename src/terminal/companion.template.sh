@@ -37,13 +37,19 @@ BITBUDDY_SAID=(-1 -1 -1 -1 -1 -1 -1 -1 -1)
 BITBUDDY_SAYING=''
 BITBUDDY_DICE=$$
 BITBUDDY_RGB='@RGB@'
-# Each track lists its frames as a start and a count.
+# Each track lists its steps as a start and a count. A step has a delay, the picture to show, and how
+# far left and up to show it. SIDE and LIFT are the free columns and rows that a track moves in.
 BITBUDDY_TRACKS=(@TRACKS@)
 BITBUDDY_FIRST=(@FIRST@)
 BITBUDDY_COUNT=(@COUNT@)
 BITBUDDY_WIDTH=(@WIDTH@)
 BITBUDDY_ROWS=(@ROWS@)
 BITBUDDY_DELAYS=(@DELAYS@)
+BITBUDDY_SHOWN=(@SHOWN@)
+BITBUDDY_LEFT=(@LEFT@)
+BITBUDDY_UP=(@UP@)
+BITBUDDY_SIDE=(@SIDE@)
+BITBUDDY_LIFT=(@LIFT@)
 BITBUDDY_FRAMES=(
 @FRAMES@
 )
@@ -507,12 +513,13 @@ _bitbuddy_clock() {
 # Convert a track once for terminals limited to 256 colors.
 _bitbuddy_convert() {
   [ -n "${ZSH_VERSION:-}" ] && emulate -L ksh
-  local i from=${BITBUDDY_FIRST[$1]}
-  case $BITBUDDY_CONVERTED in *"|$1|"*) return 0 ;; esac
+  local i at from=${BITBUDDY_FIRST[$1]}
   for ((i = from; i < from + BITBUDDY_COUNT[$1]; i++)); do
-    BITBUDDY_FRAMES[i]=$(printf '%s\n' "${BITBUDDY_FRAMES[i]}" | LC_ALL=C command sed "$BITBUDDY_PALETTE")
+    at=${BITBUDDY_SHOWN[i]}
+    case $BITBUDDY_CONVERTED in *"|$at|"*) continue ;; esac
+    BITBUDDY_FRAMES[at]=$(printf '%s\n' "${BITBUDDY_FRAMES[at]}" | LC_ALL=C command sed "$BITBUDDY_PALETTE")
+    BITBUDDY_CONVERTED="$BITBUDDY_CONVERTED|$at|"
   done
-  BITBUDDY_CONVERTED="$BITBUDDY_CONVERTED|$1|"
 }
 
 # Choose what to say, never the same line twice in a row. After the first one, most plain successes
@@ -564,6 +571,7 @@ _bitbuddy_play() {
   [ -n "${ZSH_VERSION:-}" ] && emulate -L ksh
   local track=$1 moving=$2 info=$4 columns=${COLUMNS:-0} lines=${LINES:-0} rows count from i size
   local room total edge wide=0 bar text up='' at start='' deadline=0 wait frame tall plain=$'\e[0m'
+  local before after blank x y row
   if [ "$columns" -le 0 ] || [ "$lines" -le 0 ]; then
     size=$(command stty size 2>/dev/null)
     lines=${size%% *}
@@ -611,6 +619,7 @@ _bitbuddy_play() {
   # The buddy stands on the same line as the status.
   [ "$rows" -gt 1 ] && up=$'\e['"$((rows - 1))A"
   at=$'\e['"$((edge + 2))G"
+  printf -v blank '%*s' "${BITBUDDY_WIDTH[track]}" ''
   if [ -n "$moving" ]; then
     _bitbuddy_clock
     start=$BITBUDDY_RESULT
@@ -626,8 +635,15 @@ _bitbuddy_play() {
       wait=$((deadline - BITBUDDY_RESULT + start))
       [ "$wait" -gt 0 ] || continue
     fi
-    frame=${BITBUDDY_FRAMES[from + i]}
-    frame=${frame//$'\n'/$'\n'$at}
+    frame=${BITBUDDY_FRAMES[BITBUDDY_SHOWN[from + i]]}
+    # Spaces around the picture move it and clear where it was.
+    x=${BITBUDDY_LEFT[from + i]}
+    y=${BITBUDDY_UP[from + i]}
+    printf -v before '%*s' $((BITBUDDY_SIDE[track] - x)) ''
+    printf -v after '%*s' "$x" ''
+    frame=$before${frame//$'\n'/$after$'\n'$at$before}$after
+    for ((row = y; row < BITBUDDY_LIFT[track]; row++)); do frame=$blank$'\n'$at$frame; done
+    for ((row = 0; row < y; row++)); do frame=$frame$'\n'$at$blank; done
     printf '%s' "$up$at$frame"
     [ $((i + 1)) -lt "$count" ] && command sleep "$(printf '%d.%03d' $((wait / 1000)) $((wait % 1000)))"
   done
@@ -848,7 +864,7 @@ _bitbuddy_stop() {
   for name in now load claim release lock save reached change compare classify before preexec precmd history clock convert pick wrap play prompt startup edit install uninstall listed start; do
     unset -f "_bitbuddy_$name"
   done
-  for name in VERSION ID NAME NAME_WIDTH POSES MESSAGES SAYS CHOICES SAID SAYING DICE RGB TRACKS FIRST COUNT WIDTH ROWS DELAYS FRAMES PALETTE IMPORTED COUNTS UNSAVED_COUNTS BASE_COUNTS \
+  for name in VERSION ID NAME NAME_WIDTH POSES MESSAGES SAYS CHOICES SAID SAYING DICE RGB TRACKS FIRST COUNT WIDTH ROWS DELAYS SHOWN LEFT UP SIDE LIFT FRAMES PALETTE IMPORTED COUNTS UNSAVED_COUNTS BASE_COUNTS \
     BADGES BADGE_KEYS BADGE_GOALS BADGE_EARNED BASE_XP ENERGY JOY UPDATED ACTIVE STEPS EARNED UNSAVED_STEPS UNSAVED_XP PREVIOUS LEDGER FOLDER FILE \
     COUNTS_FILE SOURCE STREAK REACTION STARTED GREETED TESTS_FAILED CARE NEW_BADGES REACHED RESULT NOW EXIT PIPEFAIL LINE LAST RAN BEGAN MARK PS0 COLORS TINT LINES CONVERTED; do
     unset "BITBUDDY_$name"

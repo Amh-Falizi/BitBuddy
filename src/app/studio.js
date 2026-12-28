@@ -369,7 +369,7 @@ function openFrames(reaction){
  resumePlayback=playing
  playback(false)
  selected=reaction===null&&customLoop()?tick:0
- const source=reaction===null?loops[styleKey()]:reactionLoop(reaction)
+ const source=reaction===null?loops[styleKey()]:editableLoop(reaction)
  draft=source?.slice()||[makeFrame()]
  undo=[]
  chooseTool('brush')
