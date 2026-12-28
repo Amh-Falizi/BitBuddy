@@ -118,22 +118,31 @@ function recordProgress(next,feedback){
  evolved=state[0]!==customBody&&evolutionOf(stats)>oldStage
  if(evolved||tab===2&&oldLevel!==levelOf(stats))update()
 }
-function react(action,feedback,xp,levelUp){
+// Show a face, a move and a line for a moment, or until endInteraction when ms is 0.
+function showInteraction(next,note,ms=2400){
  clearTimeout(careTimeout)
- const reward=rewards.find(entry=>entry.level===levelOf(stats))
- const celebration=evolved&&levelUp?(look?'A new look is ready!':'I evolved! Look at me!'):reward?reward.name+' unlocked!':'Level '+levelOf(stats)+'! We did it!'
- interaction={...action,message:levelUp?celebration:feedback}
+ interaction=next
+ restIdle()
  const effect=get('careEffect')
- effect.textContent=levelUp?evolved?'Evolved!':'Level up!':xp?'+'+xp+' XP':'♥'
+ effect.textContent=note
  effect.classList.remove('active')
  void effect.offsetWidth
  effect.classList.add('active')
  preview()
+ if(ms)endInteraction(ms)
+}
+function endInteraction(ms){
+ clearTimeout(careTimeout)
  careTimeout=setTimeout(()=>{
    interaction=null
    preview()
    displayStats(unsavedCare&&currentId?'Progress in memory only. Save a copy to keep it.':'')
- },2400)
+ },ms)
+}
+function react(action,feedback,xp,levelUp){
+ const reward=rewards.find(entry=>entry.level===levelOf(stats))
+ const celebration=evolved&&levelUp?(look?'A new look is ready!':'I evolved! Look at me!'):reward?reward.name+' unlocked!':'Level '+levelOf(stats)+'! We did it!'
+ showInteraction({...action,message:levelUp?celebration:feedback},levelUp?evolved?'Evolved!':'Level up!':xp?'+'+xp+' XP':'♥')
 }
 function care(key){
  const action=careActions[key]

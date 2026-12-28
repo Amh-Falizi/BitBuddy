@@ -63,6 +63,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:16px}
 #stage{position:relative;flex:1;min-height:300px;display:grid;place-items:center;container-type:size;background-image:radial-gradient(#37394c 1px,transparent 1.25px);background-position:center;background-size:20px 20px}
 #pet{position:absolute;width:min(88%,540px);max-height:100%;object-fit:contain}
 #ascii{margin:0;font:bold min(6cqw,6.4cqh)/1.05 Consolas,"Courier New",monospace}
+/* Lies over the buddy to catch clicks. */
+#poke{position:absolute;width:min(56%,340px);top:36px;bottom:8px;padding:0;border:0;border-radius:24px;background:none;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #petLabel,#mood{position:absolute;top:12px;font-size:13px}
 #petLabel{left:16px;color:#c8c9da}
 #mood{right:16px;color:#ffbe92}
