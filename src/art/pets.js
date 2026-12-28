@@ -9,7 +9,7 @@ function addPet(pet){
  features[pet.name]=pet.face
  Object.assign(mouths,pet.mouths)
  asciiHeads[body]=pet.ascii.head
- asciiFaces[pet.name]=pet.ascii.faces
+ asciiFaces[pet.name]=withNewFaces(pet.ascii.faces)
  evolutionArt[pet.name]=pet.evolutions
  evolutionText[pet.name]=pet.ascii.evolutions
  addedPets[pet.name]=pet
