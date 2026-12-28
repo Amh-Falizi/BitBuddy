@@ -627,26 +627,31 @@ _bitbuddy_play() {
     from=$((from + count - 1))
     count=1
   fi
-  for ((i = 0; i < count; i++)); do
-    wait=${BITBUDDY_DELAYS[from + i]}
-    deadline=$((deadline + wait))
-    if [ $((i + 1)) -lt "$count" ] && [ -n "$start" ]; then
-      _bitbuddy_clock
-      wait=$((deadline - BITBUDDY_RESULT + start))
-      [ "$wait" -gt 0 ] || continue
-    fi
-    frame=${BITBUDDY_FRAMES[BITBUDDY_SHOWN[from + i]]}
-    # Spaces around the picture move it and clear where it was.
-    x=${BITBUDDY_LEFT[from + i]}
-    y=${BITBUDDY_UP[from + i]}
-    printf -v before '%*s' $((BITBUDDY_SIDE[track] - x)) ''
-    printf -v after '%*s' "$x" ''
-    frame=$before${frame//$'\n'/$after$'\n'$at$before}$after
-    for ((row = y; row < BITBUDDY_LIFT[track]; row++)); do frame=$blank$'\n'$at$frame; done
-    for ((row = 0; row < y; row++)); do frame=$frame$'\n'$at$blank; done
-    printf '%s' "$up$at$frame"
-    [ $((i + 1)) -lt "$count" ] && command sleep "$(printf '%d.%03d' $((wait / 1000)) $((wait % 1000)))"
-  done
+  # Spaces around the picture move it and clear where it was.
+  # The pauses run inside one $( ), where Bash does not manage jobs. On a Mac, its old Bash sometimes
+  # prints an error over the buddy when a prompt starts many small programs itself. Zsh reads a
+  # comment in there as a command, so it holds none.
+  { wait=$(
+    for ((i = 0; i < count; i++)); do
+      wait=${BITBUDDY_DELAYS[from + i]}
+      deadline=$((deadline + wait))
+      if [ $((i + 1)) -lt "$count" ] && [ -n "$start" ]; then
+        _bitbuddy_clock
+        wait=$((deadline - BITBUDDY_RESULT + start))
+        [ "$wait" -gt 0 ] || continue
+      fi
+      frame=${BITBUDDY_FRAMES[BITBUDDY_SHOWN[from + i]]}
+      x=${BITBUDDY_LEFT[from + i]}
+      y=${BITBUDDY_UP[from + i]}
+      printf -v before '%*s' $((BITBUDDY_SIDE[track] - x)) ''
+      printf -v after '%*s' "$x" ''
+      frame=$before${frame//$'\n'/$after$'\n'$at$before}$after
+      for ((row = y; row < BITBUDDY_LIFT[track]; row++)); do frame=$blank$'\n'$at$frame; done
+      for ((row = 0; row < y; row++)); do frame=$frame$'\n'$at$blank; done
+      printf '%s' "$up$at$frame"
+      [ $((i + 1)) -lt "$count" ] && command sleep "$(printf '%d.%03d' $((wait / 1000)) $((wait % 1000)))"
+    done >&3
+  ) || :; } 3>&1
   printf '\n'
 }
 

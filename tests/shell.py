@@ -153,7 +153,14 @@ def every_buddy_draws():
     for file in sorted(glob.glob(BUDDIES + '/all-*.sh')):
         window = Window(Home(os.path.basename(file)[:-3]))
         assert window.see('false'), file + ' said nothing about an error'
-        window.see('true')
+        for command in ('false', 'true'):
+            output = window.run(command)
+            # Each step of a move goes back up to the top of the buddy and draws it again.
+            steps = re.split(r'\x1b\[\d+A', output)[1:]
+            drawn = [step for step in steps if re.search('[▀▄█]', step)]
+            assert len(drawn) >= 4, f'{file} drew {len(drawn)} steps after {command}'
+            assert len(set(drawn)) > 1, f'{file} stood still after {command}'
+            assert re.search('[▀▄█]', '\n'.join(screen(output, 50, 120)[0])), file + ' left no buddy on screen'
         window.close()
 
 
