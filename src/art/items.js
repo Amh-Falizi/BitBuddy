@@ -1,4 +1,4 @@
-const parts=[['Cat','Bunny','Frog','Bear','Ghost','Penguin'],['Happy','Sleepy','Curious','Joyful','Cool','Surprised']]
+const parts=[['Cat','Bunny','Frog','Bear','Ghost','Penguin'],['Happy','Sleepy','Curious','Joyful','Cool','Surprised','In love','Crying','Dizzy','Starry']]
 const colors=['#FF995C','#FF819B','#FFC953','#8FDC92','#61D6C4','#72B9FF','#B699FF','#DDDCE6','#595A70']
 const species=[
  ['Dragon',3,'Fantasy','Fire breath'],

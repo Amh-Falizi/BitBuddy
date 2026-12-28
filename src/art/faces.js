@@ -1,5 +1,5 @@
 // Eye patterns run from the outer corner toward the nose and mirror on the right.
-// Each mouth row follows the six choices in the Face tab.
+// Each mouth row follows the first six choices in the Face tab. The last four are the same for everyone.
 const features={
  Cat:{gap:4,eye:'xgx/xgx/.x.',mouth:['w','pout','dot','grin','w','gasp']},
  Bunny:{gap:3,eye:'.wx/.xx/.xx',mouth:['teeth','nip','nip','teeth','nip','gasp']},
@@ -31,10 +31,23 @@ const mouths={
  tongue:'xxxxx/.xrr./..rr.',tilt:'xxxr./...r.',
  curl:'x.....x/xx.x.xx/.xx.xx.'
 }
+// In love, crying, dizzy and starry. Dark circles behind the hearts and stars keep them clear on any color.
+const newEyes=['.KKK./KRKRK/KRRRK/.KRK./..K..','...../.xxx./x.T.x/..T../..H..','...../.x.x./..x../.x.x./.....','.KKK./KKSKK/KSSSK/KKSKK/.KKK.']
+const eyeColors={K:'#141522',R:'#FF5378',S:'#FFD84D',T:'#46AEFF',H:'#D5F0FF'}
+const sadMouth='.xxx./x...x',wavyMouth='.x.x./x.x.x'
+// Beaks and carved mouths keep their own shapes.
+function newMouth(pet,mood){
+ const own=features[pet].mouth.map(name=>mouths[name])
+ if(mood===6)return own[0]
+ if(mood===9)return own[3]
+ return own[0].includes('o')||pet==='Pumpkin'?own[1]:mood===7?sadMouth:wavyMouth
+}
 // Simpler faces for the small terminal buddy, in the order of the Face tab.
-const smallEyes=['wx/xx','.../xxx','wx/xx','.x./x.x','xx./.xx','xwx/xxx']
-const smallMouths=['x.x/.x.','xxx','xx','xxxxx/.rrr.','xxxxx','xx/xx']
+const smallEyes=['wx/xx','.../xxx','wx/xx','.x./x.x','xx./.xx','xwx/xxx','R.R/RRR/.R.','xxx/.T.','x.x/.x./x.x','KSK/SSS/KSK']
+const smallMouths=['x.x/.x.','xxx','xx','xxxxx/.rrr.','xxxxx','xx/xx','x.x/.x.','.xx./x..x','.x.x/x.x.','xxxxx/.rrr.']
 function drawSmallFace(mood,blink,gap,level,lip,palette,beak,stampSmall){
+ // Hearts have no dark circle here, so they use a deeper red.
+ palette={...palette,...eyeColors,R:'#E0143C'}
  for(const side of [-1,1]){
    let pattern=smallEyes[blink?1:mood]
    if(mood===2&&side<0&&!blink)pattern='.../xxx'
@@ -42,7 +55,7 @@ function drawSmallFace(mood,blink,gap,level,lip,palette,beak,stampSmall){
    const left=Math.round(side*gap-rows[0].length/2+(side<0?0:.01))
    stampSmall(left,level-1,side<0?rows:rows.map(row=>[...row].reverse().join('')),palette)
  }
- const mouth=(beak?(mood===3||mood===5?'ooo/oxo':mood===1?'ooo':'ooo/.o.'):smallMouths[mood]).split('/')
+ const mouth=(beak?([3,5,9].includes(mood)?'ooo/oxo':[1,7,8].includes(mood)?'ooo':'ooo/.o.'):smallMouths[mood]).split('/')
  stampSmall(-Math.floor(mouth[0].length/2),Math.max(lip,level+1),mouth,palette)
 }
 function drawExpression(pet,mood,blink,box,round,stamp,phase=0,stampSmall=null){
@@ -54,7 +67,8 @@ function drawExpression(pet,mood,blink,box,round,stamp,phase=0,stampSmall=null){
  }
  if(pet==='Coffee Cup'){
    for(const a of [-4,3]){
-     if(blink||mood===1)box(a,-1,2,1,ink)
+     if(mood>5&&!blink)stamp(a<0?-6:2,-3,newEyes[mood-6].split('/'),{x:ink,...eyeColors})
+     else if(blink||mood===1)box(a,-1,2,1,ink)
      else if(mood===3)stamp(a-1,-2,['.xx.','x..x'],{x:ink})
      else if(mood===4){
        round(a-1,-2,4,3,1,ink)
@@ -68,6 +82,7 @@ function drawExpression(pet,mood,blink,box,round,stamp,phase=0,stampSmall=null){
    box(5,1,2,1,pink)
    if(mood===5)box(0,1,1,2,ink)
    else if(mood===2)box(-1,2,3,1,ink)
+   else if(mood===7||mood===8)stamp(-2,1,(mood===7?sadMouth:wavyMouth).split('/'),{x:ink})
    else stamp(-2,1,['x.x.x','.x.x.'],{x:ink})
    return
  }
@@ -159,6 +174,10 @@ function drawExpression(pet,mood,blink,box,round,stamp,phase=0,stampSmall=null){
    return
  }
  for(const side of [-1,1]){
+   if(mood>5&&!blink){
+     stamp(side*gap-2,level-2,newEyes[mood-6].split('/'),{...palette,...eyeColors})
+     continue
+   }
    let pattern=feature.eye
    const sharp=pet==='Fox'||pet==='Bat'
    const tiny=pet==='Slime'||pet==='Mushroom'||pet==='Axolotl'
@@ -174,6 +193,6 @@ function drawExpression(pet,mood,blink,box,round,stamp,phase=0,stampSmall=null){
    stamp(side*gap-1,level-1,side<0?rows:rows.map(row=>[...row].reverse().join('')),palette)
  }
  if(mood===4&&!blink)box(-gap+1,level-1,2*gap-1,1,palette.x)
- const mouth=mouths[feature.mouth[mood]].split('/')
+ const mouth=(mood>5?newMouth(pet,mood):mouths[feature.mouth[mood]]).split('/')
  stamp(-Math.floor(mouth[0].length/2),lip,mouth,palette)
 }

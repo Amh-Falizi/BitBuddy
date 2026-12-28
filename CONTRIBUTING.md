@@ -21,7 +21,7 @@ You need [Node.js](https://nodejs.org) and nothing else.
 
 ## Adding a buddy
 
-1. Make one new file in `src/art/pets/`. An existing buddy such as `sushi.js` is a good one to copy. It needs a pixel body, six faces, a signature move, two evolved looks, an ASCII version and the small terminal version.
+1. Make one new file in `src/art/pets/`. An existing buddy such as `sushi.js` is a good one to copy. It needs a pixel body, six faces (four more are made from them), a signature move, two evolved looks, an ASCII version and the small terminal version.
 2. Add the file to the end of the pets in `build.js`. Never reorder or remove released buddies: their position is the number stored in people's saves.
 3. Give it something of its own to say in `src/terminal/lines.js`: at least three lines for a success and one for an error.
 4. Add its name to the end of the `released` list in `tests/quick.test.js`.

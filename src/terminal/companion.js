@@ -3,6 +3,8 @@ function textWidth(text){
  return Array.from(text).reduce((sum,char)=>sum+(/\p{Mark}|\u200d|\ufe0f/u.test(char)?0:/[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Emoji_Presentation}/u.test(char)?2:1),0)
 }
 // Poses are the plain fallback for terminals that are too narrow or have no color.
+// The face for each reaction, by its place in the Face tab.
+const reactionFaces=[3,8,1,9,4,3,7,6]
 function companionData(){
  const [body,face,hat,color]=state
  const messages=voiceLines()
@@ -10,7 +12,7 @@ function companionData(){
    const compact=asciiRows(artwork.ascii).join('\n')
    return {poses:Array(9).fill(compact),messages,name:buddyName()||'Buddy',color:colors[color]}
  }
- const moods=[face,3,5,1,4,4,3,2,0]
+ const moods=[face,...reactionFaces]
  const hats=['','Y','W','><','o','^','n','T','~','x','*','W','^','U']
  const pixels=['▙   ▟','▐   ▌','▟   ▙','▛   ▜',' ▄█▄ ',' ▄█▄ ',
    '◥▄ ▄◤',' ▄█▄ ','●▀▀▀●','▄●▀●▄',' ▄█▄ ','◥   ◤','≈▀▀▀≈','▙   ▟','▛▀▀▀▜','≋▄ ▄≋','✿▄ ▄ ',' ▄█▄ ']
@@ -82,7 +84,7 @@ function reactionLoop(index,mode,drawn=new Map()){
  const {steps,still,faces}=reactionMove(index)
  const own=[0,4,5].includes(index)&&state[0]>=firstNew
  return steps.map((move,i)=>{
-   const pose=own?currentPose():currentPose(faces?.[i]??[3,5,1,4,4,3,2,0][index])
+   const pose=own?currentPose():currentPose(faces?.[i]??reactionFaces[index])
    const phase=still?0:(i+1)%8,key=JSON.stringify([pose,phase])
    if(!drawn.has(key))drawn.set(key,reactionFrame(phase,pose,mode))
    return {...drawn.get(key),move}

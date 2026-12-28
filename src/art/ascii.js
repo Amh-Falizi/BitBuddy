@@ -43,12 +43,21 @@ const asciiFaces={
  Cactus:      ['+ {w} +','- {w} -','+ {?} O','^ {W} ^','B-{w}-B','O {o} O'],
  Jellyfish:   ['*  v  *','~  .  ~','*  ?  o','^  u  ^','B--v--B','*  O  *']
 }
+// Make the in love, crying, dizzy and starry faces from a pet's own happy, sleepy and joyful ones.
+function withNewFaces(faces){
+ const joyful=[...faces[3]].map((char,i)=>/[\^X]/.test(char)?i:-1).filter(i=>i>=0)
+ const eyes=(text,eye)=>[...text].map((char,i)=>i===joyful[0]||i===joyful[joyful.length-1]?eye:char).join('')
+ return [...faces,'<3'+faces[0].slice(2,5)+'<3',eyes(faces[1],'T'),eyes(faces[1],'@'),eyes(faces[3],'*')]
+}
+for(const pet of Object.keys(asciiFaces))asciiFaces[pet]=withNewFaces(asciiFaces[pet])
 function faceText(body,face){
  return asciiFaces[parts[0][body]][face]
 }
 function faceLines(body,face){
  const pet=parts[0][body]
  const text=faceText(body,face)
+ // Frog eyes sit on top of the head.
+ if(pet==='Frog'&&face===6)return ['(<3_<3)','( '+asciiFaces.Frog[0].slice(1,6)+' )']
  if(pet==='Frog')return ['('+text[0]+')_('+text[6]+')','( '+text.slice(1,6)+' )']
  const borders={Robot:['[',']'],'Coffee Cup':['|','|D'],Cactus:['|','|']}
  const [left,right]=borders[pet]||['(',')']
@@ -68,7 +77,7 @@ function drawAsciiPet(pet,put,base,center,frame,mood,sleeping){
  }
  switch(pet){
    case 'Dragon':
-     line(-1,['\\v___v/','\\ ___ /','\\  _/ /','\\v U v/','\\ --- /','\\  O  /'][mood])
+     line(-1,['\\v___v/','\\ ___ /','\\  _/ /','\\v U v/','\\ --- /','\\  O  /','\\v___v/','\\ .-. /','\\ ~~~ /','\\v U v/'][mood])
      sides(-1,up?'/^/':'_/^',up?'\\^\\':'^\\_')
      line(0,'/v/| = |\\v\\')
      line(1,'~(_/___\\_)')

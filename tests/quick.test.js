@@ -63,6 +63,20 @@ test('every buddy exports in every size, style and stage', () => {
   }
 })
 
+test('every buddy has ten different faces', () => {
+  const app = loadApp()
+  assert.deepEqual(plain(app('parts[1]')), ['Happy', 'Sleepy', 'Curious', 'Joyful', 'Cool', 'Surprised', 'In love', 'Crying', 'Dizzy', 'Starry'])
+  for (const pet of plain(app('petNumbers()'))) {
+    const faces = plain(app(`asciiFaces[parts[0][${pet}]]`))
+    assert.equal(new Set(faces).size, 10, released[pet])
+    assert.ok(faces.every(face => face.length === 7), released[pet])
+    for (const size of ['small', 'medium', 'large']) {
+      const looks = plain(app(`terminalSize='${size}';asciiMode=false;parts[1].map((_,face)=>{state=[${pet},face,0,natural[${pet}]];return promptFrames([reactionFrame(0,currentPose(),terminalMode())]).frames[0]})`))
+      assert.equal(new Set(looks.slice(5)).size, 5, `${released[pet]}, ${size}`)
+    }
+  }
+})
+
 test('every buddy moves for every reaction and ends in place', () => {
   const app = loadApp()
   for (const ascii of [false, true]) {
