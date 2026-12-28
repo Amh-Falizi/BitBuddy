@@ -92,6 +92,83 @@ test('every buddy moves for every reaction and ends in place', () => {
   }
 })
 
+test('clicking a buddy never changes its progress', () => {
+  const app = loadApp()
+  app('preview=()=>{}')
+  const before = app('JSON.stringify(stats)')
+  for (const name of plain(app('traits.map(entry=>entry.name)'))) {
+    const lines = plain(app(`pokeLines[${JSON.stringify(name)}]`))
+    assert.ok([...lines.poke, lines.pet, lines.dizzy, lines.wake].every(line => line && line.length <= 40), name)
+  }
+  // Classic and newer buddies in both styles.
+  for (const [pet, ascii] of [[0, false], [0, true], [13, false], [26, true]]) {
+    app(`state=[${pet},0,0,natural[${pet}]];asciiMode=${ascii};interaction=null;pokes=[];poke()`)
+    assert.ok(app('interaction.message&&!interaction.dizzy'))
+    app('poke();poke();poke();poke()')
+    assert.equal(app('interaction.face'), 8, 'five quick clicks should make it dizzy')
+    app('poke()')
+    assert.equal(app('interaction.face'), 8, 'a click ended the dizziness')
+    app('startPetting()')
+    assert.equal(app('interaction.face'), 6)
+    app('stopPetting()')
+  }
+  app('interaction=null;lastTouch=0;wasAsleep=currentAction()===3;poke()')
+  assert.equal(app('interaction.face'), 5, 'a sleeping buddy should wake up surprised')
+  assert.equal(app('JSON.stringify(stats)'), before)
+})
+
+test('an idle buddy rests, sometimes moves and then falls asleep', () => {
+  const app = loadApp()
+  for (const name of plain(app('traits.map(entry=>entry.name)'))) {
+    app(`trait=()=>traits.find(entry=>entry.name===${JSON.stringify(name)});motion.value='Idle';interaction=null;lastTouch=Date.now();idleTrait='';lastIdleMove=null`)
+    // Ten minutes in steps of a tenth of a second, without a minute passing on the real clock.
+    const { share, kinds, starts } = plain(app(`(()=>{let busy=0,starts=0,before=null;const kinds=new Set(),from=Date.now()
+      for(let i=0;i<6000;i++){const move=idleNow(from+i*100);if(move){busy++;kinds.add(JSON.stringify(move));if(move!==before)starts++}before=move}
+      return {share:busy/6000,kinds:[...kinds],starts}})()`))
+    assert.ok(share > .08 && share < .45, `${name} moves ${Math.round(share * 100)}% of the time`)
+    assert.ok(kinds.length >= 3 && starts >= 25, `${name}: ${kinds.length} kinds, ${starts} moves`)
+  }
+  app('lastTouch=Date.now()-61000;idleMove=null')
+  assert.equal(app('currentAction()'), 3)
+  app("motion.value='Bounce';motion.selectedIndex=1")
+  assert.equal(app('currentAction()'), 1, 'a chosen animation should not fall asleep')
+})
+
+test('every buddy has a special scene that draws', () => {
+  const app = loadApp()
+  const colors = new Set([...plain(app('Object.keys(propColors)')), 'M', '.'])
+  const names = new Set()
+  for (const pet of plain(app('petNumbers()'))) {
+    const { name, line, faces, props } = plain(app(`specialOf(${pet})`))
+    names.add(name)
+    assert.ok(line.length <= 40 && faces[0][0] === 0 && faces.every(([, face]) => face < 10), name)
+    for (const [art, letters, color, path] of props) {
+      for (const sprite of [art].flat()) {
+        const rows = sprite.split('/')
+        assert.ok(rows.every(row => row.length === rows[0].length && [...row].every(key => colors.has(key))), `${name}: ${sprite}`)
+      }
+      assert.ok(letters.length && /^[ -~]+$/.test(letters) && colors.has(color), name)
+      assert.ok(path.length > 1 && path.every(([time], i) => time <= 1 && (!i || time > path[i - 1][0])), `${name} goes back in time`)
+    }
+    app(`state=[${pet},0,0,natural[${pet}]]`)
+    for (const time of [0, .3, .6, .99]) {
+      const rows = app(`asciiSpecial(asciiFrame(0,0,currentPose()),specialOf(${pet}),${time},'#ffffff').art`).split('\n')
+      assert.ok(rows.length === 14 && rows.every(row => row.length === 25), name)
+    }
+    // Props may slide in from outside, but each must be in the picture for most of its time.
+    const seen = plain(app(`specialOf(${pet}).props.map(prop=>{
+      const path=prop[3],from=path[0][0],to=path[path.length-1][0];let inside=0
+      for(let i=0;i<40;i++){
+        const [[art,,,x,y]]=shownProps({props:[prop]},from+(to-from)*i/40),rows=art.split('/')
+        if(27+x<54&&27+x+rows[0].length>0&&23+y<42&&23+y+rows.length>0)inside++
+      }
+      return inside/40})`))
+    assert.ok(seen.every(share => share > .7), `${name}: a prop is hardly visible (${seen})`)
+  }
+  assert.equal(names.size, plain(app('petNumbers()')).length)
+  assert.equal(app('specialOf(customBody)'), null)
+})
+
 test('shell variables next to special characters have braces', () => {
   // Bash on a Mac reads the first byte of a character such as ╭ as part of the name before it.
   const app = loadApp()

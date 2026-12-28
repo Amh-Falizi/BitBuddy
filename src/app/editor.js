@@ -20,17 +20,22 @@ function preview(){
  get('speaker').textContent=(buddyName()||'Buddy')+' >'
  const mood=moodOf(stats)
  const lines={Exhausted:'A snack would help...',Sleepy:'Time for a nap?',Lonely:'Could I have a pat?',Thrilled:'Best day ever!',Playful:'Play a round with me?',Happy:'Happy to be here!'}
- get('saying').textContent=interaction?.message||(tick<16&&lines[mood])||idleSaying()
+ const action=currentAction()
+ const shown=interaction||idleNow(),special=shown?.special===specialOf(state[0])?shown?.special:null,time=special?Math.min(1,(Date.now()-shown.from)/specialTime):0
+ get('saying').textContent=shown?.message||(dozing()?'Zzz...':tick<16&&lines[mood])||idleSaying()
  const frame=customLoop()?.[tick]
- const pose=interaction?currentPose(interaction.face):currentPose()
- const action=interaction?.motion??(motion.value==='Idle'&&stats.energy<20?3:actionAt(tick))
+ const pose=currentPose(special?specialFace(special,time):shown?.face)
  if(asciiMode){
    get('ascii').style.color=colors[state[3]]
-   showAscii(get('ascii'),frame||asciiFrame(tick,action,pose))
+   const plain=frame||asciiFrame(tick,action,pose)
+   showAscii(get('ascii'),special&&!frame?asciiSpecial(plain,special,time,colors[state[3]]):plain)
    return
  }
  if(frame)renderPixels(get('pet'),frame.art)
- else draw(get('pet'),pose,tick,action)
+ else{
+   draw(get('pet'),pose,tick,action)
+   if(special)drawSpecial(get('pet'),special,time,colors[state[3]])
+ }
 }
 const searchPets=get('searchPets')
 let petPage=0
