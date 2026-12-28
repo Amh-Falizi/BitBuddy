@@ -475,7 +475,9 @@ ${promptTracks(encoded)}
         $brief = $buddy.Name + "  Lv.$level $mood"
         $info = "  Energy $($buddy.Energy)  Joy $($buddy.Happiness)  $($xp % 100)/100 XP"
         if ($buddy.UnsavedSteps -gt 0) { $info += '  (not saved yet)' }
-        if ($Host.UI.SupportsVirtualTerminal -and (& $buddy.Play $track $newCommand $message ($brief + $info) $brief)) { return $normalPrompt }
+        # The prompt waits for a move, so a buddy with nothing to say stands still.
+        $moving = $newCommand -and $message
+        if ($Host.UI.SupportsVirtualTerminal -and (& $buddy.Play $track $moving $message ($brief + $info) $brief)) { return $normalPrompt }
         # Narrow windows and terminals without color get a small plain pose instead.
         $line = $pose + '  ' + $buddy.Name
         if ($message) { $line += ' > ' + $message }

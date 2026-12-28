@@ -94,6 +94,7 @@ BITBUDDY_EXIT=0
 BITBUDDY_PIPEFAIL=0
 BITBUDDY_LINE=''
 BITBUDDY_LAST=''
+BITBUDDY_WORD=''
 BITBUDDY_RAN=''
 BITBUDDY_BEGAN=0
 BITBUDDY_MARK=''
@@ -459,7 +460,8 @@ _bitbuddy_classify() {
 
 # Remember how the last command ended before anything else runs.
 _bitbuddy_before() {
-  BITBUDDY_EXIT=$?
+  # Bash keeps the last word of the command that just ran in $_ until the next statement.
+  BITBUDDY_EXIT=$? BITBUDDY_WORD=$_
   BITBUDDY_PIPEFAIL=0
   [[ -o pipefail ]] && BITBUDDY_PIPEFAIL=1
   return "$BITBUDDY_EXIT"
@@ -479,7 +481,7 @@ _bitbuddy_precmd() {
 
 # Bash: find the last command in the history. Sets the start time where PS0 is not available.
 _bitbuddy_history() {
-  local entry number stamp
+  local entry number stamp line word=${BITBUDDY_WORD:-/}
   entry=$(HISTTIMEFORMAT='%s ' builtin history 1 2>/dev/null)
   entry=${entry#"${entry%%[![:space:]]*}"}
   number=${entry%%[[:space:]]*}
@@ -488,13 +490,23 @@ _bitbuddy_history() {
   stamp=${entry%%[[:space:]]*}
   BITBUDDY_LINE=${entry#"$stamp"}
   BITBUDDY_LINE=${BITBUDDY_LINE# }
-  if [ -z "$BITBUDDY_PS0" ] && [ -n "$number" ] && [ "$number:$stamp" != "$BITBUDDY_LAST" ]; then
+  if [ -z "$BITBUDDY_PS0" ] && [ -n "$number" ] && [ "$number:$stamp:$BITBUDDY_LINE" != "$BITBUDDY_LAST" ]; then
     BITBUDDY_RAN=1
     _bitbuddy_now
     BITBUDDY_BEGAN=$SECONDS
     case $stamp in ''|*[!0-9]*) ;; *) BITBUDDY_BEGAN=$((SECONDS - BITBUDDY_NOW + stamp)) ;; esac
   fi
-  BITBUDDY_LAST="$number:$stamp"
+  entry="$number:$stamp:$BITBUDDY_LINE"
+  if [ "$entry" = "$BITBUDDY_LAST" ]; then
+    # Nothing new in the history. With HISTCONTROL, Bash leaves out repeats and commands that start
+    # with a space. Only a repeat ends with the same word as the last saved command.
+    line=${BITBUDDY_LINE%"${BITBUDDY_LINE##*[![:space:]]}"}
+    case " $line" in
+      *" $word"|*" '$word'"|*" \"$word\"") ;;
+      *) BITBUDDY_LINE='' ;;
+    esac
+  fi
+  BITBUDDY_LAST=$entry
 }
 
 # Milliseconds from a running clock, or nothing where the shell has none.
@@ -739,7 +751,8 @@ _bitbuddy_prompt() {
   brief="$BITBUDDY_NAME  Lv.$((1 + xp / 100)) $mood"
   info="$brief  Energy $BITBUDDY_ENERGY  Joy $BITBUDDY_JOY  $((xp % 100))/100 XP"
   [ "$BITBUDDY_UNSAVED_STEPS" -gt 0 ] && info="$info  (not saved yet)"
-  if [ -z "$BITBUDDY_COLORS" ] || ! _bitbuddy_play "$track" "$fresh" "$message" "$info" "$brief"; then
+  # The prompt waits for a move, so a buddy with nothing to say stands still.
+  if [ -z "$BITBUDDY_COLORS" ] || ! _bitbuddy_play "$track" "${message:+$fresh}" "$message" "$info" "$brief"; then
     # Narrow windows and terminals without color get a small plain pose instead.
     info=${info#"$BITBUDDY_NAME  "}
     entry=''
@@ -871,7 +884,7 @@ _bitbuddy_stop() {
   done
   for name in VERSION ID NAME NAME_WIDTH POSES MESSAGES SAYS CHOICES SAID SAYING DICE RGB TRACKS FIRST COUNT WIDTH ROWS DELAYS SHOWN LEFT UP SIDE LIFT FRAMES PALETTE IMPORTED COUNTS UNSAVED_COUNTS BASE_COUNTS \
     BADGES BADGE_KEYS BADGE_GOALS BADGE_EARNED BASE_XP ENERGY JOY UPDATED ACTIVE STEPS EARNED UNSAVED_STEPS UNSAVED_XP PREVIOUS LEDGER FOLDER FILE \
-    COUNTS_FILE SOURCE STREAK REACTION STARTED GREETED TESTS_FAILED CARE NEW_BADGES REACHED RESULT NOW EXIT PIPEFAIL LINE LAST RAN BEGAN MARK PS0 COLORS TINT LINES CONVERTED; do
+    COUNTS_FILE SOURCE STREAK REACTION STARTED GREETED TESTS_FAILED CARE NEW_BADGES REACHED RESULT NOW EXIT PIPEFAIL LINE LAST WORD RAN BEGAN MARK PS0 COLORS TINT LINES CONVERTED; do
     unset "BITBUDDY_$name"
   done
   unset -f buddy _bitbuddy_stop
