@@ -2,3 +2,6 @@
 * text=auto eol=lf
 *.png binary
 *.gif binary
+
+# Built from src/, so leave it out of the language stats
+BitBuddy.html linguist-generated
