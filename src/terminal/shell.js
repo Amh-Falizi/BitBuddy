@@ -24,18 +24,25 @@ function shellCompanion(){
  const {poses,messages,name,color}=companionData()
  const progress=rested(stats)
  const rgb=color.slice(1).match(/../g).map(hex=>parseInt(hex,16)).join(';')
- const seen=new Map(),tracks=[],first=[],count=[],widths=[],heights=[],delays=[],frames=[]
+ const seen=new Map(),tracks=[],first=[],count=[],widths=[],heights=[],delays=[],shown=[],left=[],up=[],sides=[],lifts=[],frames=[]
  for(const loop of promptLoops()){
    // Reactions that look the same share one copy.
    const look=JSON.stringify(loop)
    if(!seen.has(look)){
      const track=promptFrames(loop)
      seen.set(look,seen.size)
-     first.push(frames.length)
+     first.push(shown.length)
      count.push(track.frames.length)
      widths.push(track.width)
      heights.push(track.rows)
-     frames.push(...track.frames)
+     sides.push(track.side)
+     lifts.push(track.lift)
+     left.push(...track.moves.map(move=>move[0]))
+     up.push(...track.moves.map(move=>move[1]))
+     for(const frame of track.frames){
+       if(!frames.includes(frame))frames.push(frame)
+       shown.push(frames.indexOf(frame))
+     }
      delays.push(...promptTiming(loop).map(ms=>Math.round(ms)))
    }
    tracks.push(seen.get(look))
@@ -58,6 +65,11 @@ function shellCompanion(){
    WIDTH:widths.join(' '),
    ROWS:heights.join(' '),
    DELAYS:delays.join(' '),
+   SHOWN:shown.join(' '),
+   LEFT:left.join(' '),
+   UP:up.join(' '),
+   SIDE:sides.join(' '),
+   LIFT:lifts.join(' '),
    FRAMES:frames.map(shellText).join('\n'),
    PALETTE:shellPalette(frames.join('')+'8;2;'+rgb+'m'),
    IMPORTED:['-',...imported].join(' '),

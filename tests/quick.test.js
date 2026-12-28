@@ -63,6 +63,21 @@ test('every buddy exports in every size, style and stage', () => {
   }
 })
 
+test('every buddy moves for every reaction and ends in place', () => {
+  const app = loadApp()
+  for (const ascii of [false, true]) {
+    for (const pet of plain(app('petNumbers()'))) {
+      app(`state=[${pet},0,0,natural[${pet}]];asciiMode=${ascii};terminalSize='small'`)
+      const tracks = plain(app('promptLoops().slice(1).map(loop=>{const {frames,moves}=promptFrames(loop);return {frames,moves}})'))
+      tracks.forEach(({ frames, moves }, i) => {
+        const steps = new Set(frames.map((frame, k) => frame + moves[k]))
+        assert.ok(steps.size > 1, `${released[pet]}, ascii ${ascii}, reaction ${i} stands still`)
+        assert.deepEqual(moves.at(-1), [0, 0])
+      })
+    }
+  }
+})
+
 test('shell variables next to special characters have braces', () => {
   // Bash on a Mac reads the first byte of a character such as ╭ as part of the name before it.
   const app = loadApp()

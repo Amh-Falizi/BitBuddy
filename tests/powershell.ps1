@@ -99,7 +99,10 @@ $tests = [ordered]@{
         $spoke = 0
         foreach ($i in 1..90) {
             Add-Command
-            $said = Get-Speech
+            $shown = Show-Prompt
+            $said = (Read-Line $shown) -replace ' ?Achievements?:.*', ''
+            # Each step of a move goes back up to the top of the buddy.
+            Assert ($said -or [regex]::Matches($shown, "$esc\[\d+A").Count -le 1) 'the prompt waited for a quiet buddy'
             if ($i % 3 -eq 0) { Assert ($lines[4] -ccontains $said) "streak: '$said'" }
             else {
                 Assert (!$said -or $lines[1] -ccontains $said) "success: '$said'"

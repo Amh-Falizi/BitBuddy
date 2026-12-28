@@ -388,7 +388,14 @@ ${promptTracks(encoded)}
             $final = $i -eq ($Track.Frames.Count - 1)
             $deadline += $Track.Delays[$i]
             if (!$final -and (!$Moving -or $clock.ElapsedMilliseconds -ge $deadline)) { continue }
-            Write-Host -NoNewline ($up + $at + $Track.Frames[$i].Replace($newLine, $newLine + $at))
+            # Spaces around the picture move it and clear where it was.
+            $before = ' ' * ($Track.Side - $Track.Left[$i])
+            $after = ' ' * $Track.Left[$i]
+            $blank = ' ' * $Track.Width
+            $picture = ($blank + $newLine + $at) * ($Track.Lift - $Track.Up[$i])
+            $picture += $before + $Track.Frames[$i].Replace($newLine, $after + $newLine + $at + $before) + $after
+            $picture += ($newLine + $at + $blank) * $Track.Up[$i]
+            Write-Host -NoNewline ($up + $at + $picture)
             if (!$final) {
                 $wait = [int]($deadline - $clock.ElapsedMilliseconds)
                 if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
@@ -468,7 +475,9 @@ ${promptTracks(encoded)}
         $brief = $buddy.Name + "  Lv.$level $mood"
         $info = "  Energy $($buddy.Energy)  Joy $($buddy.Happiness)  $($xp % 100)/100 XP"
         if ($buddy.UnsavedSteps -gt 0) { $info += '  (not saved yet)' }
-        if ($Host.UI.SupportsVirtualTerminal -and (& $buddy.Play $track $newCommand $message ($brief + $info) $brief)) { return $normalPrompt }
+        # The prompt waits for a move, so a buddy with nothing to say stands still.
+        $moving = $newCommand -and $message
+        if ($Host.UI.SupportsVirtualTerminal -and (& $buddy.Play $track $moving $message ($brief + $info) $brief)) { return $normalPrompt }
         # Narrow windows and terminals without color get a small plain pose instead.
         $line = $pose + '  ' + $buddy.Name
         if ($message) { $line += ' > ' + $message }

@@ -149,11 +149,21 @@ def scripts_parse():
         assert result.returncode == 0 and not result.stderr, file + ': ' + result.stderr
 
 
+def steps(output):
+    """Each step of a move goes back up to the top of the buddy and draws it again."""
+    return [step for step in re.split(r'\x1b\[\d+A', output)[1:] if re.search('[▀▄█]', step)]
+
+
 def every_buddy_draws():
     for file in sorted(glob.glob(BUDDIES + '/all-*.sh')):
         window = Window(Home(os.path.basename(file)[:-3]))
         assert window.see('false'), file + ' said nothing about an error'
-        window.see('true')
+        for command in ('false', 'true'):
+            output = window.run(command)
+            drawn = steps(output)
+            assert len(drawn) >= 4, f'{file} drew {len(drawn)} steps after {command}'
+            assert len(set(drawn)) > 1, f'{file} stood still after {command}'
+            assert re.search('[▀▄█]', '\n'.join(screen(output, 50, 120)[0])), file + ' left no buddy on screen'
         window.close()
 
 
@@ -181,6 +191,31 @@ def quiet_successes():
         assert line(window.see('')) == said, 'pressing Enter changed the line'
     assert spoken[0], 'the first success should get a line'
     assert 3 <= sum(map(bool, spoken)) <= 22, f'spoke {sum(map(bool, spoken))} times in {len(spoken)}'
+
+
+def quiet_successes_do_not_wait():
+    window = Window(Home())
+    quiet = 0
+    for _ in range(12):
+        output = window.run('true')
+        if '│' in plain(output): assert len(steps(output)) > 1, 'a buddy with a line stood still'
+        else:
+            quiet += 1
+            assert len(steps(output)) == 1, 'the prompt waited for a quiet buddy'
+    assert quiet, 'every success got a line'
+
+
+def hidden_commands():
+    home = Home()
+    window = Window(home, before=['setopt HIST_IGNORE_SPACE HIST_IGNORE_DUPS' if ZSH else 'HISTCONTROL=ignoreboth'])
+    for command in ('git commit -m "a b"', 'git commit -m "a b"', ' ls', ' echo b'): window.run(command)
+    for command in ('pytest', 'pytest', ' true'): window.run(command)
+    counts = open(home.progress[:-4] + '.counts.txt').read().split(':')
+    # Before version 4.4, Bash cannot tell that a repeat ran when the history leaves it out.
+    old = not ZSH and subprocess.run([SHELL, '-c', '((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 404))']).returncode == 0
+    assert counts[4:6] == (['1', '1'] if old else ['2', '2']), counts
+    window.run('FAKE=1 pytest')
+    if not old: assert line(window.see(' false')) in LINES[ERROR], 'a hidden error was taken for a failed test'
 
 
 def leaves_the_shell_alone():
@@ -293,7 +328,7 @@ def other_prompt_hooks():
     assert 'MINE=5' in plain(window.run('(exit 5)')), 'stopping broke another prompt hook'
 
 
-tests = [scripts_parse, every_buddy_draws, reactions, quiet_successes, leaves_the_shell_alone, names_are_only_text, care_and_progress,
+tests = [scripts_parse, every_buddy_draws, reactions, quiet_successes, quiet_successes_do_not_wait, hidden_commands, leaves_the_shell_alone, names_are_only_text, care_and_progress,
          windows_share_progress, leftover_locks, damaged_progress, small_and_plain_terminals, install_and_uninstall, other_prompt_hooks]
 if sys.argv[3:]: tests = [test for test in tests if test.__name__ in sys.argv[3:]]
 print(SHELL, subprocess.run([SHELL, '--version'], capture_output=True, text=True).stdout.split('\n')[0], flush=True)

@@ -113,11 +113,12 @@ function smallFrames(images){
    const x0=left-shiftX,y0=top-shiftY
    const width=Math.ceil((right-x0+1)/2),rows=Math.ceil((bottom-y0+1)/2)
    let error=0
-   const frames=sheets.map(sheet=>Array.from({length:rows},(_,row)=>Array.from({length:width},(_,column)=>{
+   const frames=sheets.map((sheet,step)=>Array.from({length:rows},(_,row)=>Array.from({length:width},(_,column)=>{
      const x=x0+2*column,y=y0+2*row
      const cell=[[x,y],[x+1,y],[x,y+1],[x+1,y+1]].map(([a,b])=>sheet[b]?.[a]||null)
      const pick=twoColors(cell)
-     error+=pick.error
+     // The first frame decides, and the others only break ties.
+     error+=pick.error*(step?.001:1)
      const front=pick.a||pick.b,back=pick.a?pick.b:null
      let bits=0
      cell.forEach((color,i)=>{
@@ -125,7 +126,7 @@ function smallFrames(images){
      })
      return {bits,front,back:bits===15?null:back}
    })))
-   const score=error/sheets.length+rows*60000+(rows>limit?1e9:0)
+   const score=error+rows*60000+(rows>limit?1e9:0)
    if(!best||score<best.score)best={score,frames,width,rows}
  }
  return best
