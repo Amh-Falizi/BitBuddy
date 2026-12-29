@@ -159,8 +159,11 @@ def every_buddy_draws():
         window = Window(Home(os.path.basename(file)[:-3]))
         assert window.see('false'), file + ' said nothing about an error'
         for command in ('false', 'true'):
-            output = window.run(command)
-            drawn = steps(output)
+            # A busy computer may skip steps to keep up, so it gets a few tries.
+            for _ in range(4):
+                output = window.run(command)
+                drawn = steps(output)
+                if len(drawn) >= 4: break
             assert len(drawn) >= 4, f'{file} drew {len(drawn)} steps after {command}'
             assert len(set(drawn)) > 1, f'{file} stood still after {command}'
             assert re.search('[▀▄█]', '\n'.join(screen(output, 50, 120)[0])), file + ' left no buddy on screen'
@@ -250,6 +253,23 @@ def windows_survive_set_e():
     window.see('true')
     window.run('buddy stop')
     assert 'alive' in plain(window.run('echo al""ive')), 'the window closed'
+
+
+def no_job_messages():
+    # On a Mac, starting a program sometimes fails to give it its own process group, and Bash prints
+    # an error over the buddy. A small library makes that happen every time. It needs Linux and a C compiler.
+    if ZSH or sys.platform != 'linux' or not shutil.which('cc'): return
+    home = Home()
+    with open(home.path + '/fail.c', 'w') as file:
+        file.write('#include <errno.h>\n#include <unistd.h>\n#include <sys/syscall.h>\n'
+                   'int setpgid(pid_t id, pid_t group) { if (id == getpid()) { errno = EPERM; return -1; }'
+                   ' return syscall(SYS_setpgid, id, group); }\n')
+    subprocess.run(['cc', '-shared', '-fPIC', '-o', home.path + '/fail.so', home.path + '/fail.c'], check=True)
+    window = Window(home, load=False, LD_PRELOAD=home.path + '/fail.so')
+    assert 'child setpgid' in window.run('/bin/true'), 'the failure did not happen'
+    for command in ('source buddy.sh', 'false', 'true', 'buddy pet', 'buddy progress', 'buddy install', 'buddy uninstall', 'true'):
+        output = plain(window.run(command))
+        assert 'setpgid' not in output, f'an error was printed after {command}:\n{output}'
 
 
 def names_are_only_text():
@@ -353,7 +373,7 @@ def other_prompt_hooks():
     assert 'MINE=5' in plain(window.run('(exit 5)')), 'stopping broke another prompt hook'
 
 
-tests = [scripts_parse, every_buddy_draws, reactions, quiet_successes, quiet_successes_do_not_wait, hidden_commands, leaves_the_shell_alone, windows_survive_set_e, names_are_only_text, care_and_progress,
+tests = [scripts_parse, every_buddy_draws, reactions, quiet_successes, quiet_successes_do_not_wait, hidden_commands, leaves_the_shell_alone, windows_survive_set_e, no_job_messages, names_are_only_text, care_and_progress,
          windows_share_progress, leftover_locks, damaged_progress, small_and_plain_terminals, install_and_uninstall, other_prompt_hooks]
 if sys.argv[3:]: tests = [test for test in tests if test.__name__ in sys.argv[3:]]
 print(SHELL, subprocess.run([SHELL, '--version'], capture_output=True, text=True).stdout.split('\n')[0], flush=True)

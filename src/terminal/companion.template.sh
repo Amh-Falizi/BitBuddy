@@ -641,9 +641,8 @@ _bitbuddy_play() {
     count=1
   fi
   # Spaces around the picture move it and clear where it was.
-  # The pauses run inside one $( ), where Bash does not manage jobs. On a Mac, its old Bash sometimes
-  # prints an error over the buddy when a prompt starts many small programs itself. Zsh reads a
-  # comment in there as a command, so it holds none.
+  # The pauses run inside one $( ), so the prompt itself starts fewer programs. Zsh reads a comment in
+  # there as a command, so it holds none.
   { wait=$(
     for ((i = 0; i < count; i++)); do
       wait=${BITBUDDY_DELAYS[from + i]}
@@ -668,7 +667,11 @@ _bitbuddy_play() {
   printf '\n'
 }
 
-_bitbuddy_prompt() {
+# On a Mac, its old Bash sometimes prints "child setpgid: Operation not permitted" while it starts a
+# program, before that program's own 2>/dev/null counts. Hiding errors around everything stops that.
+_bitbuddy_prompt() { _bitbuddy_show 2>/dev/null; }
+
+_bitbuddy_show() {
   [ -n "${ZSH_VERSION:-}" ] && emulate -L ksh
   local IFS=$' \t\n'
   local care=$BITBUDDY_CARE fresh='' kind='' commit=0 passed=0 fixed=0 took=0 now began message pose track mood xp entry info brief away=1800
@@ -880,7 +883,7 @@ _bitbuddy_stop() {
       [ "$PROMPT_COMMAND" = '_bitbuddy_prompt && :' ] && unset PROMPT_COMMAND
     fi
   fi
-  for name in now load claim release lock save reached change compare classify before preexec precmd history clock convert pick wrap play prompt startup edit install uninstall listed care start; do
+  for name in now load claim release lock save reached change compare classify before preexec precmd history clock convert pick wrap play prompt show startup edit install uninstall listed care start; do
     unset -f "_bitbuddy_$name"
   done
   for name in VERSION ID NAME NAME_WIDTH POSES MESSAGES SAYS CHOICES SAID SAYING DICE RGB TRACKS FIRST COUNT WIDTH ROWS DELAYS SHOWN LEFT UP SIDE LIFT FRAMES PALETTE IMPORTED COUNTS UNSAVED_COUNTS BASE_COUNTS \
@@ -892,7 +895,7 @@ _bitbuddy_stop() {
 }
 
 # Nothing in here may close the window after 'set -e'.
-buddy() { _bitbuddy_care "$@" || :; }
+buddy() { _bitbuddy_care "$@" 2>/dev/null || :; }
 
 _bitbuddy_care() {
   local IFS=:
@@ -966,7 +969,7 @@ _bitbuddy_start() {
   fi
 }
 if [ -n "${ZSH_VERSION:-}" ]; then
-  eval '_bitbuddy_start "${(%):-%x}" || :'
+  eval '_bitbuddy_start "${(%):-%x}" 2>/dev/null || :'
 else
-  _bitbuddy_start "${BASH_SOURCE[0]}" || :
+  _bitbuddy_start "${BASH_SOURCE[0]}" 2>/dev/null || :
 fi
