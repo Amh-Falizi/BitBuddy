@@ -14,7 +14,7 @@ Design, evolve, or draw your own companion in the browser, then export it straig
 👉 **[Try BitBuddy Live](https://amh-falizi.github.io/BitBuddy/)** · Or download [`BitBuddy.html`](BitBuddy.html) and open it locally in any browser.
 
 <p align="center">
-  <img width="808" alt="Mochi the cat reacting in a Bash terminal as a test fails, gets fixed, passes and is committed" src="pictures/terminal-demo.gif" />
+  <img width="808" alt="Mochi the cat in a Bash terminal: it cries when a test fails, jumps when the test passes, cheers a commit and enjoys being petted" src="pictures/terminal-demo.gif" />
 </p>
 
 ## Why BitBuddy?
