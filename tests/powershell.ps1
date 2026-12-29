@@ -178,6 +178,11 @@ $tests = [ordered]@{
             $before = if ($bytes) { [Convert]::ToBase64String($bytes) }
             Assert ($left -ceq $before) 'the profile changed'
             Assert (![IO.File]::Exists((Join-Path $HOME '.bitbuddy/BitBuddy.ps1'))) 'the script was left behind'
+            # The README's way to delete the progress as well.
+            Stop-BitBuddy
+            Assert ([IO.Path]::GetFileName($HOME).StartsWith('bitbuddy-test-')) 'this is a real home folder'
+            Remove-Item "$HOME/.bitbuddy" -Recurse
+            Assert (![IO.Directory]::Exists((Join-Path $HOME '.bitbuddy'))) 'the progress was left behind'
         }
     }
     'stopping leaves nothing behind' = {

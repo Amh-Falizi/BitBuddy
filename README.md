@@ -9,7 +9,7 @@
 
 
 **A zero-dependency pixel pet studio that lives in your terminal.**  
-Design, evolve, or draw your own companion in the browser, then export it straight into **PowerShell**, **Bash**, or **Zsh**—permanently, with nothing to install.
+Design, evolve, or draw your own companion in the browser, then export it straight into **PowerShell**, **Bash**, or **Zsh**. There is nothing extra to install, and one command [removes it](#removing-it).
 
 👉 **[Try BitBuddy Live](https://amh-falizi.github.io/BitBuddy/)** · Or download [`BitBuddy.html`](BitBuddy.html) and open it locally in any browser.
 
@@ -22,8 +22,15 @@ Design, evolve, or draw your own companion in the browser, then export it straig
 * **No setup or runtime bloat:** Exports a plain, readable shell script for **PowerShell**, **Bash** (including macOS Bash 3.2), and **Zsh**. No `npm`, Python, background daemon, or account required.
 * **Reacts to your real workflow:** Your buddy sits at the right edge of the terminal, talks in a speech bubble (small, medium or large), and responds to command success/errors, slow commands, streaks, `git commit`s, test runs, and returning after time away. What it says depends on its personality and species, with over 300 lines between them.
 * **Full creative studio:** Pick from **30 built-in species** (or draw your own in Pixel or ASCII mode), customize colors, personalities, hats, capes, and accessories, and animate frames.
+* **Alive on the page:** Click your buddy to poke it or hold to pet it. Left alone, it makes random moves that fit its personality, sometimes plays a special scene of its own, and falls asleep after a minute.
 * **Evolutions & two-way care:** Feed, pet, and play with your buddy in the terminal, sync XP back into the browser app, and unlock **Stage 2 (Lv 6)** and **Stage 3 (Lv 14)** evolutions.
 * **GIF & picture export:** Save transparent, light, or dark animated GIFs and snapshots of your buddy.
+
+<p align="center">Every buddy has its own special scene on the page:</p>
+
+<p align="center">
+  <img width="648" alt="Six pixel buddies playing their scenes: a cat chases yarn, a frog catches a fly, a ghost vanishes, a dragon toasts a marshmallow, an octopus juggles and an axolotl blows bubbles" src="pictures/special-scenes.gif" />
+</p>
 
 <p align="center">Design your own, in pixel or ASCII:</p>
 
@@ -43,6 +50,17 @@ Design, evolve, or draw your own companion in the browser, then export it straig
 4. *(Optional)* Use **Import XP** in the web app later to sync terminal care and command progress into your buddy's level and evolutions.
 
 > **Privacy & storage:** Everything runs locally in your browser and shell. Saved buddies live in your browser's local storage (use **Back up all** / **Import buddy** to move them between `BitBuddy.html` and the web URL), and terminal progress stays in a local progress file on your machine.
+
+### Removing it
+
+| Terminal | Remove your buddy | Then delete its saved progress too (optional) |
+| --- | --- | --- |
+| PowerShell | `Uninstall-BitBuddy` | `Remove-Item "$HOME/.bitbuddy" -Recurse` |
+| Bash and Zsh | `buddy uninstall` | `rm -r ~/.bitbuddy` |
+
+Installing adds one small marked block to your shell's startup file. Uninstalling takes out that block and leaves the rest of the file as it was. Your buddy stays in windows that are already open until you close them, so delete the progress from a new window after closing the others. Deleting it also removes any XP you have not imported.
+
+If you only want a break, `Stop-BitBuddy` or `buddy stop` stops your buddy in the current window.
 
 ---
 
