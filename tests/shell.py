@@ -318,6 +318,8 @@ def install_and_uninstall():
         assert left == text or not text and left is None, f'{name} was {text!r} and is now {left!r}'
         assert not os.path.exists(home.path + '/.bitbuddy/BitBuddy.sh')
         # The README's way to delete the progress as well, from a new window.
+        # Zsh greets people without a startup file with a menu, so leave an empty one.
+        open(startup, 'ab').close()
         after = plain(Window(home, load=False, startup=True).run('rm -r ~/.bitbuddy; echo "left=$?"'))
         assert 'left=0' in after and 'Lv.' not in after, after
         assert not os.path.exists(home.path + '/.bitbuddy')
