@@ -233,6 +233,25 @@ def leaves_the_shell_alone():
     assert left[left.index('DONE') - 2:left.index('DONE')] == ['0', '0'], left
 
 
+def windows_survive_set_e():
+    # After set -e, Bash closes the window when a command fails. The buddy itself must never cause that.
+    if ZSH: setup = ['precmd() { print -r -- "MINE=$?" }']
+    else: setup = ["mine() { echo MINE=$?; }; PROMPT_COMMAND='mine'"]
+    window = Window(Home(), before=setup)
+    # Zsh runs this one after the buddy.
+    if ZSH: window.run('later() { print -r -- "LATER=$?" }; precmd_functions+=(later)')
+    window.run('set -e')
+    for command in ('true', 'git commit -m x', 'pytest', 'buddy pet', 'buddy', 'true'): window.see(command)
+    assert 'BB9:' in plain(window.run('buddy progress')), 'no progress code'
+    # This ends with 1, but the shell does not count it as a failure.
+    output = plain(window.run('! true'))
+    assert 'MINE=1' in output and (not ZSH or 'LATER=1' in output), 'another prompt hook lost the exit code'
+    assert 'rc=1' in plain(window.run('! true; echo rc=$?'))
+    window.see('true')
+    window.run('buddy stop')
+    assert 'alive' in plain(window.run('echo al""ive')), 'the window closed'
+
+
 def names_are_only_text():
     home = Home('name')
     window = Window(home)
@@ -334,7 +353,7 @@ def other_prompt_hooks():
     assert 'MINE=5' in plain(window.run('(exit 5)')), 'stopping broke another prompt hook'
 
 
-tests = [scripts_parse, every_buddy_draws, reactions, quiet_successes, quiet_successes_do_not_wait, hidden_commands, leaves_the_shell_alone, names_are_only_text, care_and_progress,
+tests = [scripts_parse, every_buddy_draws, reactions, quiet_successes, quiet_successes_do_not_wait, hidden_commands, leaves_the_shell_alone, windows_survive_set_e, names_are_only_text, care_and_progress,
          windows_share_progress, leftover_locks, damaged_progress, small_and_plain_terminals, install_and_uninstall, other_prompt_hooks]
 if sys.argv[3:]: tests = [test for test in tests if test.__name__ in sys.argv[3:]]
 print(SHELL, subprocess.run([SHELL, '--version'], capture_output=True, text=True).stdout.split('\n')[0], flush=True)
