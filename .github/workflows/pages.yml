@@ -45,6 +45,7 @@ jobs:
           mkdir -p _site
           cp BitBuddy.html _site/index.html
           cp BitBuddy.html _site/BitBuddy.html
+          cp pictures/link-preview.png _site/link-preview.png
 
       - uses: actions/upload-pages-artifact@v5
         with:

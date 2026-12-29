@@ -317,6 +317,10 @@ def install_and_uninstall():
         left = open(startup, 'rb').read() if os.path.exists(startup) else None
         assert left == text or not text and left is None, f'{name} was {text!r} and is now {left!r}'
         assert not os.path.exists(home.path + '/.bitbuddy/BitBuddy.sh')
+        # The README's way to delete the progress as well, from a new window.
+        after = plain(Window(home, load=False, startup=True).run('rm -r ~/.bitbuddy; echo "left=$?"'))
+        assert 'left=0' in after and 'Lv.' not in after, after
+        assert not os.path.exists(home.path + '/.bitbuddy')
 
 
 def other_prompt_hooks():

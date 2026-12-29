@@ -1,6 +1,7 @@
 // Quick checks that need only Node.js:  node --test tests/quick.test.js
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const fs = require('fs')
 const path = require('path')
 const { execFileSync } = require('child_process')
 const { loadApp, personalities } = require('./app.js')
@@ -167,6 +168,15 @@ test('every buddy has a special scene that draws', () => {
   }
   assert.equal(names.size, plain(app('petNumbers()')).length)
   assert.equal(app('specialOf(customBody)'), null)
+})
+
+test('a shared link has a picture and a description', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'BitBuddy.html'), 'utf8')
+  for (const tag of ['name="description"', 'property="og:title"', 'property="og:description"', 'property="og:image"']) assert.ok(page.includes(`<meta ${tag} content="`), tag)
+  const picture = fs.readFileSync(path.join(__dirname, '..', 'pictures', 'link-preview.png'))
+  assert.deepEqual([picture.readUInt32BE(16), picture.readUInt32BE(20)], [1200, 630])
+  const publish = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'pages.yml'), 'utf8')
+  assert.ok(publish.includes('cp pictures/link-preview.png _site/link-preview.png'), 'the picture is not published')
 })
 
 test('shell variables next to special characters have braces', () => {
