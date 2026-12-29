@@ -474,9 +474,10 @@ _bitbuddy_preexec() {
   BITBUDDY_BEGAN=$SECONDS
 }
 
+# Zsh keeps the exit code for other hooks itself. After 'set -e' it would stop at a failure here.
 _bitbuddy_precmd() {
-  _bitbuddy_before
-  _bitbuddy_prompt
+  _bitbuddy_before || :
+  _bitbuddy_prompt || :
 }
 
 # Bash: find the last command in the history. Sets the start time where PS0 is not available.
@@ -640,9 +641,8 @@ _bitbuddy_play() {
     count=1
   fi
   # Spaces around the picture move it and clear where it was.
-  # The pauses run inside one $( ), where Bash does not manage jobs. On a Mac, its old Bash sometimes
-  # prints an error over the buddy when a prompt starts many small programs itself. Zsh reads a
-  # comment in there as a command, so it holds none.
+  # The pauses run inside one $( ), so the prompt itself starts fewer programs. Zsh reads a comment in
+  # there as a command, so it holds none.
   { wait=$(
     for ((i = 0; i < count; i++)); do
       wait=${BITBUDDY_DELAYS[from + i]}
@@ -667,7 +667,11 @@ _bitbuddy_play() {
   printf '\n'
 }
 
-_bitbuddy_prompt() {
+# On a Mac, its old Bash sometimes prints "child setpgid: Operation not permitted" while it starts a
+# program, before that program's own 2>/dev/null counts. Hiding errors around everything stops that.
+_bitbuddy_prompt() { _bitbuddy_show 2>/dev/null; }
+
+_bitbuddy_show() {
   [ -n "${ZSH_VERSION:-}" ] && emulate -L ksh
   local IFS=$' \t\n'
   local care=$BITBUDDY_CARE fresh='' kind='' commit=0 passed=0 fixed=0 took=0 now began message pose track mood xp entry info brief away=1800
@@ -870,16 +874,16 @@ _bitbuddy_stop() {
       local -a kept
       kept=()
       for name in "${PROMPT_COMMAND[@]}"; do
-        case $name in _bitbuddy_before|_bitbuddy_prompt) ;; *) kept+=("$name") ;; esac
+        case $name in '_bitbuddy_before && :'|'_bitbuddy_prompt && :') ;; *) kept+=("$name") ;; esac
       done
       PROMPT_COMMAND=(${kept[@]+"${kept[@]}"})
     else
-      PROMPT_COMMAND=${PROMPT_COMMAND//"_bitbuddy_before"$'\n'/}
-      PROMPT_COMMAND=${PROMPT_COMMAND//$'\n'"_bitbuddy_prompt"/}
-      [ "$PROMPT_COMMAND" = _bitbuddy_prompt ] && unset PROMPT_COMMAND
+      PROMPT_COMMAND=${PROMPT_COMMAND//"_bitbuddy_before && :"$'\n'/}
+      PROMPT_COMMAND=${PROMPT_COMMAND//$'\n'"_bitbuddy_prompt && :"/}
+      [ "$PROMPT_COMMAND" = '_bitbuddy_prompt && :' ] && unset PROMPT_COMMAND
     fi
   fi
-  for name in now load claim release lock save reached change compare classify before preexec precmd history clock convert pick wrap play prompt startup edit install uninstall listed start; do
+  for name in now load claim release lock save reached change compare classify before preexec precmd history clock convert pick wrap play prompt show startup edit install uninstall listed care start; do
     unset -f "_bitbuddy_$name"
   done
   for name in VERSION ID NAME NAME_WIDTH POSES MESSAGES SAYS CHOICES SAID SAYING DICE RGB TRACKS FIRST COUNT WIDTH ROWS DELAYS SHOWN LEFT UP SIDE LIFT FRAMES PALETTE IMPORTED COUNTS UNSAVED_COUNTS BASE_COUNTS \
@@ -890,7 +894,10 @@ _bitbuddy_stop() {
   unset -f buddy _bitbuddy_stop
 }
 
-buddy() {
+# Nothing in here may close the window after 'set -e'.
+buddy() { _bitbuddy_care "$@" 2>/dev/null || :; }
+
+_bitbuddy_care() {
   local IFS=:
   case ${1:-} in
     feed) _bitbuddy_change 1 8 25 4 1 1 0 0 0 0 0 0; BITBUDDY_CARE='Yum! +8 XP' ;;
@@ -948,10 +955,12 @@ _bitbuddy_start() {
         PS0="${PS0:-}$BITBUDDY_PS0"
       fi
     fi
+    # After 'set -e', Bash closes the window when anything fails, unless && or || follows it. With
+    # '&& :' other prompt tools still see how the last command ended.
     if _bitbuddy_listed; then
-      PROMPT_COMMAND=(_bitbuddy_before "${PROMPT_COMMAND[@]}" _bitbuddy_prompt)
+      PROMPT_COMMAND=('_bitbuddy_before && :' "${PROMPT_COMMAND[@]}" '_bitbuddy_prompt && :')
     else
-      PROMPT_COMMAND=_bitbuddy_before$'\n'${PROMPT_COMMAND:+$PROMPT_COMMAND$'\n'}_bitbuddy_prompt
+      PROMPT_COMMAND="_bitbuddy_before && :"$'\n'${PROMPT_COMMAND:+$PROMPT_COMMAND$'\n'}"_bitbuddy_prompt && :"
     fi
   fi
   # Stay quiet when started from a startup file.
@@ -960,7 +969,7 @@ _bitbuddy_start() {
   fi
 }
 if [ -n "${ZSH_VERSION:-}" ]; then
-  eval '_bitbuddy_start "${(%):-%x}"'
+  eval '_bitbuddy_start "${(%):-%x}" 2>/dev/null || :'
 else
-  _bitbuddy_start "${BASH_SOURCE[0]}"
+  _bitbuddy_start "${BASH_SOURCE[0]}" 2>/dev/null || :
 fi
