@@ -13,36 +13,68 @@ START, WIN, ERROR, SLOW, STREAK, COMMIT, PASS, FAIL, BACK = range(9)
 PROMPT = 'PROMPT> '
 
 
+class Screen:
+    """A pretend terminal screen. It remembers what scrolled off the top, and whether anything wrapped."""
+
+    def __init__(self, rows, columns):
+        self.rows, self.columns, self.row, self.column, self.wrapped = rows, columns, 0, 0, False
+        self.grid, self.gone = [self.blank() for _ in range(rows)], []
+
+    def blank(self):
+        return [' '] * self.columns
+
+    def down(self):
+        self.row += 1
+        if self.row == self.rows:
+            self.gone.append(self.grid.pop(0))
+            self.grid.append(self.blank())
+            self.row -= 1
+
+    def show(self, output):
+        for match in re.finditer(r'\x1b\[([0-9;?]*)([A-Za-z])|\x1b\][^\x07]*\x07|\x1b([^\[\]])|([^\x1b])', output):
+            number, code, escape, letter = match.groups()
+            count = int(number) if number and number.isdigit() else 1
+            rest = range(self.row + 1, self.rows)
+            if letter == '\r': self.column = 0
+            elif letter == '\n': self.down()
+            elif letter == '\b': self.column = max(0, self.column - 1)
+            elif letter and ord(letter) >= 32:
+                if self.column >= self.columns:
+                    # Zsh fills a line on purpose before each prompt, using spaces.
+                    self.wrapped = self.wrapped or letter != ' '
+                    self.column = 0
+                    self.down()
+                self.grid[self.row][self.column] = letter
+                self.column += 1
+            elif escape == 'M' and self.row: self.row -= 1
+            elif escape == 'M':
+                self.grid.pop()
+                self.grid.insert(0, self.blank())
+            elif code == 'A': self.row = max(0, self.row - count)
+            elif code == 'B': self.row = min(self.rows - 1, self.row + count)
+            elif code == 'C': self.column = min(self.columns - 1, self.column + count)
+            elif code == 'D': self.column = max(0, self.column - count)
+            elif code == 'G': self.column = count - 1
+            elif code == 'H': self.row = self.column = 0
+            elif code == 'J' and number in ('2', '3'): self.grid = [self.blank() for _ in range(self.rows)]
+            elif code in ('J', 'K'):
+                self.grid[self.row][self.column:] = [' '] * (self.columns - self.column)
+                if code == 'J':
+                    for row in rest: self.grid[row] = self.blank()
+            elif code == 'M':
+                for _ in range(min(count, self.rows - self.row)):
+                    self.grid.pop(self.row)
+                    self.grid.append(self.blank())
+
+    def lines(self, everything=False):
+        return [''.join(row).rstrip() for row in (self.gone if everything else []) + self.grid]
+
+
 def screen(output, rows, columns):
     """Draws terminal output on a grid. Returns its lines and whether anything wrapped."""
-    grid, row, column, wrapped = [[' '] * columns for _ in range(rows)], 0, 0, False
-
-    def down():
-        nonlocal row
-        row += 1
-        if row == rows:
-            grid.pop(0)
-            grid.append([' '] * columns)
-            row -= 1
-    for match in re.finditer(r'\x1b\[([0-9;?]*)([A-Za-z])|\x1b\][^\x07]*\x07|\x1b[^\[\]]|([^\x1b])', output):
-        number, code, letter = match.groups()
-        if letter == '\r': column = 0
-        elif letter == '\n': down()
-        elif letter == '\b': column = max(0, column - 1)
-        elif letter and ord(letter) >= 32:
-            if column >= columns:
-                # Zsh fills a line on purpose before each prompt, using spaces.
-                wrapped = wrapped or letter != ' '
-                column = 0
-                down()
-            grid[row][column] = letter
-            column += 1
-        elif code == 'A': row = max(0, row - int(number or 1))
-        elif code == 'C': column = min(columns - 1, column + int(number or 1))
-        elif code == 'G': column = int(number or 1) - 1
-        elif code == 'K': grid[row][column:] = [' '] * (columns - column)
-        elif code == 'J': grid[row][column:] = [' '] * (columns - column)
-    return [''.join(line).rstrip() for line in grid], wrapped
+    drawn = Screen(rows, columns)
+    drawn.show(output)
+    return drawn.lines(), drawn.wrapped
 
 
 def plain(output):
@@ -236,6 +268,52 @@ def leaves_the_shell_alone():
     assert left[left.index('DONE') - 2:left.index('DONE')] == ['0', '0'], left
 
 
+def one_buddy_on_screen():
+    # The old buddy goes when a command is entered. Everything that was typed and printed stays.
+    long = 'x' * 150
+    typical = [('echo one', ['PROMPT> echo one', 'one']), ('seq 3', ['PROMPT> seq 3', '1', '2', '3']), ('', ['PROMPT>']), ('false', ['PROMPT> false']),
+               (f'echo {long}', [('PROMPT> echo ' + long)[:100], ('PROMPT> echo ' + long)[100:], long[:100], long[100:]]),
+               ('buddy pet', ['PROMPT> buddy pet']), ('echo last', ['PROMPT> echo last', 'last'])]
+
+    def check(cases, kept=1, before=(), rows=24):
+        window = Window(Home(), load=False, rows=rows, columns=100, before=before)
+        drawn = Screen(rows, 100)
+        window.run('clear')
+        drawn.show(window.run('source buddy.sh'))
+        expected = []
+        for command, lines in cases:
+            if command == '\f': expected = []
+            window.type(command if command == '\f' else command + '\r')
+            # The question for the rest of a longer command has no name of its own in Bash.
+            drawn.show(window.read(prompt=r'> ?$'))
+            expected += lines
+        # An old Bash has nothing that runs when a command is entered, so there the buddies stay.
+        old = 'yes' not in window.run('echo "${BITBUDDY_PS0:+ye""s}"') and not ZSH
+        window.close()
+        if old: return
+        lines = drawn.lines(everything=True)
+        text = '\n'.join(lines)
+        art = [line for line in lines if re.search('[▀▄█]', line)]
+        words = [line for line in lines if line and not re.search('[▀▄█│╭╰]|Lv\\.|^source|^BitBuddy is|see everything', line)]
+        assert text.count('Lv.') == kept, f'{text.count("Lv.")} buddies:\n{text}'
+        assert len(art) <= 8 * kept, 'part of an old buddy was left:\n' + text
+        assert words[-len(expected) - 1:-1] == expected, f'expected {expected}:\n{text}'
+
+    check(typical)
+    check(typical, rows=40)
+    more = 'for>' if ZSH else '>'
+    check([('for i in 1 2', ['PROMPT> for i in 1 2']), ('do echo $i', [more + ' do echo $i']), ('done', [more + ' done', '1', '2']), ('echo last', ['PROMPT> echo last', 'last'])])
+    # Ctrl+L clears the window, and the command typed after it must stay.
+    check([('echo one', []), ('\f', []), ('echo two', ['PROMPT> echo two', 'two']), ('echo last', ['PROMPT> echo last', 'last'])])
+    # After a typing mistake the message may be anywhere, so that buddy stays.
+    check([('echo )', []), ('echo last', ['PROMPT> echo last', 'last'])], kept=2)
+    # Two-line prompts, colors in them, and other prompt hooks that print something.
+    color = "PS1=$'%{\\e[31m%}top%f\\nPROMPT> '" if ZSH else "PS1='\\[\\e[31m\\]top\\[\\e[0m\\]\\nPROMPT> '"
+    check([('echo one', ['top', 'PROMPT> echo one', 'one']), ('echo last', ['top', 'PROMPT> echo last', 'last', 'top'])], before=[color])
+    hook = 'mine() { echo MINE; }; precmd_functions=(mine)' if ZSH else "PROMPT_COMMAND='echo MINE'"
+    check([('echo one', ['MINE', 'PROMPT> echo one', 'one']), ('', ['MINE', 'PROMPT>']), ('echo last', ['MINE', 'PROMPT> echo last', 'last', 'MINE'])], before=[hook])
+
+
 def windows_survive_set_e():
     # After set -e, Bash closes the window when a command fails. The buddy itself must never cause that.
     if ZSH: setup = ['precmd() { print -r -- "MINE=$?" }']
@@ -268,7 +346,9 @@ def no_job_messages():
     window = Window(home, load=False, LD_PRELOAD=home.path + '/fail.so')
     assert 'child setpgid' in window.run('/bin/true'), 'the failure did not happen'
     for command in ('source buddy.sh', 'false', 'true', 'buddy pet', 'buddy progress', 'buddy install', 'buddy uninstall', 'true'):
-        output = plain(window.run(command))
+        # A newer Bash starts one program itself to remove the old buddy, and nothing can hide an error
+        # from that. It would come before the removal, so not over a buddy.
+        output = plain(window.run(command).split('\x1bM')[-1])
         assert 'setpgid' not in output, f'an error was printed after {command}:\n{output}'
 
 
@@ -373,7 +453,7 @@ def other_prompt_hooks():
     assert 'MINE=5' in plain(window.run('(exit 5)')), 'stopping broke another prompt hook'
 
 
-tests = [scripts_parse, every_buddy_draws, reactions, quiet_successes, quiet_successes_do_not_wait, hidden_commands, leaves_the_shell_alone, windows_survive_set_e, no_job_messages, names_are_only_text, care_and_progress,
+tests = [scripts_parse, every_buddy_draws, reactions, quiet_successes, quiet_successes_do_not_wait, hidden_commands, leaves_the_shell_alone, one_buddy_on_screen, windows_survive_set_e, no_job_messages, names_are_only_text, care_and_progress,
          windows_share_progress, leftover_locks, damaged_progress, small_and_plain_terminals, install_and_uninstall, other_prompt_hooks]
 if sys.argv[3:]: tests = [test for test in tests if test.__name__ in sys.argv[3:]]
 print(SHELL, subprocess.run([SHELL, '--version'], capture_output=True, text=True).stdout.split('\n')[0], flush=True)

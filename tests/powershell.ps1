@@ -1,7 +1,7 @@
 # Runs exported buddies in PowerShell, with a temporary home folder and profile.
 #   node tests/export.js buddies
 #   powershell -NoProfile -File tests/powershell.ps1 buddies
-param([Parameter(Mandatory)][string]$Buddies, [string]$SharedHome)
+param([Parameter(Mandatory)][string]$Buddies, [string]$SharedHome, [string]$Typed, [string]$Only)
 $ErrorActionPreference = 'Stop'
 $Buddies = (Resolve-Path -LiteralPath $Buddies).ProviderPath
 $id = '11111111-2222-3333-4444-555555555555'
@@ -60,6 +60,69 @@ if ($SharedHome) {
     foreach ($i in 1..25) { Add-Command; [void](Show-Prompt) }
     for ($i = 0; $i -lt 20 -and $global:BitBuddySessionV3.UnsavedSteps -gt 0; $i++) { [void](Show-Prompt) }
     exit 0
+}
+
+# A real window that types into itself, then saves what its screen shows.
+if ($Typed) {
+    Use-Home (Split-Path $Typed)
+    Import-Module PSReadLine
+    # Keep the test's commands out of the real history.
+    Set-PSReadLineOption -HistorySaveStyle SaveNothing
+    Add-Type -TypeDefinition @'
+using System; using System.IO; using System.Runtime.InteropServices; using System.Text; using System.Threading;
+public static class Typist {
+    [StructLayout(LayoutKind.Explicit, CharSet = CharSet.Unicode)] struct Key {
+        [FieldOffset(0)] public ushort Type; [FieldOffset(4)] public int Down; [FieldOffset(8)] public ushort Repeat;
+        [FieldOffset(10)] public ushort Code; [FieldOffset(12)] public ushort Scan; [FieldOffset(14)] public char Char; [FieldOffset(16)] public uint State; }
+    [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern IntPtr CreateFile(string name, uint access, uint share, IntPtr security, uint mode, uint flags, IntPtr template);
+    [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern bool WriteConsoleInputW(IntPtr input, Key[] keys, uint count, out uint written);
+    [DllImport("kernel32", CharSet = CharSet.Unicode)] static extern bool ReadConsoleOutputCharacterW(IntPtr output, StringBuilder text, uint count, uint start, out uint read);
+    static IntPtr Open(string name) { return CreateFile(name, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero); }
+    static string Row(int y) {
+        var text = new StringBuilder(Console.BufferWidth + 1); uint read;
+        ReadConsoleOutputCharacterW(Open("CONOUT$"), text, (uint)Console.BufferWidth, (uint)(y << 16), out read);
+        return text.ToString(0, (int)read).TrimEnd();
+    }
+    // The prompt is back when the cursor stays behind an empty one.
+    static void Wait() {
+        for (int i = 0, still = 0; i < 600 && still < 6; i++) {
+            Thread.Sleep(50);
+            still = Console.CursorLeft == 4 && Row(Console.CursorTop) == "PS>" ? still + 1 : 0;
+        }
+    }
+    public static void Start(string[] lines, string file) {
+        new Thread(() => {
+            try {
+                Wait();
+                foreach (var line in lines) {
+                    foreach (var letter in line + "\r") {
+                        uint written; var key = new Key { Type = 1, Down = 1, Repeat = 1, Char = letter };
+                        if (letter == '\r') key.Code = 13;
+                        if (letter == '\f') { key.Code = 76; key.State = 8; }
+                        var up = key; up.Down = 0;
+                        WriteConsoleInputW(Open("CONIN$"), new[] { key, up }, 2, out written);
+                        if (letter == '\f') Thread.Sleep(500);
+                    }
+                    Thread.Sleep(300);
+                    Wait();
+                }
+                var all = new StringBuilder();
+                for (int y = 0; y <= Console.CursorTop; y++) all.Append(Row(y)).Append('\n');
+                File.WriteAllText(file, all.ToString());
+            } catch (Exception problem) { File.WriteAllText(file, problem.ToString()); }
+            Environment.Exit(0);
+        }) { IsBackground = true }.Start();
+    }
+}
+'@
+    # A window can never be wider than its buffer.
+    $Host.UI.RawUI.WindowSize = New-Object Management.Automation.Host.Size 80, 20
+    $Host.UI.RawUI.BufferSize = New-Object Management.Automation.Host.Size 100, 300
+    $Host.UI.RawUI.WindowSize = New-Object Management.Automation.Host.Size 100, 30
+    [Typist]::Start([IO.File]::ReadAllLines($Typed), "$Typed.screen")
+    Clear-Host
+    . (Join-Path $Buddies 'cat.ps1')
+    return
 }
 
 $lines = [IO.File]::ReadAllText((Join-Path $Buddies 'lines.json'), [Text.Encoding]::UTF8) | ConvertFrom-Json
@@ -185,9 +248,41 @@ $tests = [ordered]@{
             Assert (![IO.Directory]::Exists((Join-Path $HOME '.bitbuddy'))) 'the progress was left behind'
         }
     }
+    'one buddy on screen' = {
+        # Types lines into a real window and returns its screen.
+        function Read-Window {
+            param([string[]]$Lines)
+            $folder = Join-Path $HOME ([Guid]::NewGuid().ToString('N'))
+            [void][IO.Directory]::CreateDirectory($folder)
+            $file = Join-Path $folder 'typed.txt'
+            [IO.File]::WriteAllLines($file, $Lines)
+            $arguments = '-NoProfile -NoExit -ExecutionPolicy Bypass -File "{0}" "{1}" -Typed "{2}"' -f $PSCommandPath, $Buddies, $file
+            $window = Start-Process (Get-Process -Id $PID).Path $arguments -WindowStyle Hidden -PassThru
+            if (!$window.WaitForExit(120000)) { $window.Kill(); throw 'the window did not finish' }
+            [IO.File]::ReadAllText("$file.screen")
+        }
+        $long = 'x' * 150
+        $screen = Read-Window 'echo one', '1..3', '', 'nope!', "echo $long", 'if (1) {', "'two'", '}', '', 'echo last'
+        $rows = $screen -split "`n"
+        Assert ([regex]::Matches($screen, 'Lv\.').Count -eq 1) "not one buddy:`n$screen"
+        $art = @($rows | Where-Object { $_ -match "[$([char]0x2580)$([char]0x2584)$([char]0x2588)]" })
+        Assert ($art.Count -le 9) "part of an old buddy was left:`n$screen"
+        foreach ($line in 'PS> echo one', 'one', '1', '2', '3', 'PS> nope!', 'two', 'PS> echo last', 'last') { Assert ($rows -ccontains $line) "'$line' is gone:`n$screen" }
+        Assert (([regex]::Matches($screen, 'x').Count) -ge 300) "part of a long line is gone:`n$screen"
+        # Ctrl+L moves the screen up into the scroll history, and the command typed after it must stay.
+        $screen = Read-Window 'echo one', "`fecho two", 'echo three'
+        foreach ($line in 'PS> echo two', 'two', 'PS> echo three', 'three') { Assert (($screen -split "`n") -ccontains $line) "'$line' is gone after Ctrl+L:`n$screen" }
+        $rest = $screen.Substring($screen.IndexOf('PS> echo two'))
+        Assert ([regex]::Matches($rest, 'Lv\.').Count -eq 1) "not one buddy after Ctrl+L:`n$screen"
+        $screen = Read-Window 'echo one', 'Stop-BitBuddy', 'echo two'
+        Assert (($screen -split "`n") -ccontains 'two' -and $screen -notmatch 'Lv\.') "stopping went wrong:`n$screen"
+    }
     'stopping leaves nothing behind' = {
+        Import-Module PSReadLine -ErrorAction SilentlyContinue
+        $reader = "$function:PSConsoleHostReadLine"
         Start-Buddy
         Stop-BitBuddy
+        Assert ("$function:PSConsoleHostReadLine" -ceq $reader) 'the function that reads lines was not restored'
         Assert ("$function:prompt" -ceq $plainPrompt) 'the prompt was not restored'
         Assert (!(Test-Path Variable:global:BitBuddySessionV3)) 'a variable was left behind'
         $left = Get-Command -CommandType Function | Where-Object { $_.Name -match 'BitBuddy|BuddyCare|BuddyProgress' }
@@ -198,6 +293,7 @@ $tests = [ordered]@{
 "PowerShell $($PSVersionTable.PSVersion)"
 $realHome = $HOME; $realProfile = $PROFILE
 $failed = 0
+if ($Only) { foreach ($name in @($tests.Keys)) { if ($name -ne $Only) { $tests.Remove($name) } } }
 foreach ($name in $tests.Keys) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     try {
