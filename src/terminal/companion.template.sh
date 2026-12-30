@@ -99,6 +99,12 @@ BITBUDDY_RAN=''
 BITBUDDY_BEGAN=0
 BITBUDDY_MARK=''
 BITBUDDY_PS0=''
+# The buddy on screen: its rows, the window's width, and the last line and history number before it.
+BITBUDDY_ABOVE=0
+BITBUDDY_ACROSS=0
+BITBUDDY_AT=0
+BITBUDDY_READ=0
+BITBUDDY_COUNTED=''
 BITBUDDY_COLORS=''
 BITBUDDY_TINT=''
 BITBUDDY_LINES=()
@@ -464,11 +470,144 @@ _bitbuddy_before() {
   BITBUDDY_EXIT=$? BITBUDDY_WORD=$_
   BITBUDDY_PIPEFAIL=0
   [[ -o pipefail ]] && BITBUDDY_PIPEFAIL=1
+  # Nothing ran, as after an empty line or Ctrl+C. An exit code of 2 can be a typing mistake with a
+  # message below it, so the old buddy stays then.
+  if [ -n "${BASH_VERSION:-}" ]; then
+    local at=${BASH_LINENO[${#BASH_LINENO[@]} - 1]}
+    if [ "$BITBUDDY_ABOVE" -gt 0 ] && [ -z "$BITBUDDY_RAN" ] && [ "$BITBUDDY_EXIT" -ne 2 ]; then
+      case ${PROMPT_COMMAND:-} in _bitbuddy_before*|__vsc_prompt_cmd*) _bitbuddy_enter "$at" 2>/dev/null ;; esac
+    fi
+    # The later hooks count from here, as Bash adds the lines of the hooks themselves.
+    BITBUDDY_AT=$at
+  fi
   return "$BITBUDDY_EXIT"
+}
+
+# Only one buddy stays on screen: the old one goes when a command is entered. The script cannot see
+# the screen, so it counts the rows since the buddy, and leaves it alone when the count is not certain.
+# Count the rows of one line. Takes the line, then how much wider it could be.
+_bitbuddy_rows() {
+  local least=${#1} most other=${1//[ -~]/} tabs=${1//[!$'\t']/}
+  most=$((least + ${#other} + ${#tabs} * 7 + $2))
+  [ $((least / columns)) -eq $((most / columns)) ] || return 1
+  # Terminals differ when a line ends exactly at the edge.
+  [ "$least" -gt 0 ] && [ $((least % columns)) -eq 0 ] && return 1
+  BITBUDDY_RESULT=$((least / columns + 1))
+}
+
+# Remove the buddy. Takes the prompt and the typed text, as shown. When only the number of lines is
+# known, that comes third, and the text must be short enough for none of them to wrap. In Zsh the
+# name "prompt" is the user's own prompt, so it is not used for a variable.
+_bitbuddy_clear() {
+  [ -n "${ZSH_VERSION:-}" ] && emulate -L ksh
+  local IFS=$' \t\n' shown=$1 text=$2 count=${3:-} columns=$BITBUDDY_ACROSS rows=0 extra=0 start rest bell end up back=$'\eM'
+  [ "$BITBUDDY_ABOVE" -gt 0 ] && [ "$columns" = "${COLUMNS:-0}" ] || return 0
+  shown=${shown//$'\r'/}
+  # Colors and window titles take no room.
+  while :; do
+    case $shown in *$'\001'*$'\002'*) ;; *) break ;; esac
+    start=${shown%%$'\001'*}
+    rest=${shown#*$'\001'}
+    shown=$start${rest#*$'\002'}
+  done
+  while :; do
+    case $shown in *$'\e'*) ;; *) break ;; esac
+    start=${shown%%$'\e'*}
+    rest=${shown#*$'\e'}
+    case $rest in
+      '['*)
+        rest=${rest#?}
+        rest=${rest#"${rest%%[A-Za-z@~]*}"}
+        rest=${rest#?} ;;
+      ']'*)
+        bell=${rest%%$'\a'*}
+        end=${rest%%$'\e'*}
+        if [ "${#bell}" -le "${#end}" ]; then rest=${rest#"$bell"}; rest=${rest#?}
+        else rest=${rest#"$end"}; rest=${rest#??}
+        fi ;;
+      *) rest=${rest#?} ;;
+    esac
+    shown=$start$rest
+  done
+  [ -n "$count" ] && text=${text//$'\n'/ }
+  text=$shown$text
+  while :; do
+    case $text in *$'\n'*) ;; *) break ;; esac
+    _bitbuddy_rows "${text%%$'\n'*}" "$extra" || return 0
+    rows=$((rows + BITBUDDY_RESULT))
+    text=${text#*$'\n'}
+    # From the second typed line on, the shell shows a prompt of its own, such as "for>".
+    case $shown in *$'\n'*) shown=${shown#*$'\n'} ;; *) extra=20 ;; esac
+  done
+  [ "${count:-1}" -gt 1 ] && extra=20
+  _bitbuddy_rows "$text" "$extra" || return 0
+  if [ -n "$count" ]; then
+    [ "$BITBUDDY_RESULT" -eq 1 ] || return 0
+    BITBUDDY_RESULT=$count
+  fi
+  rows=$((rows + BITBUDDY_RESULT))
+  [ $((rows + BITBUDDY_ABOVE)) -lt "${LINES:-0}" ] || return 0
+  # Going up this way adds empty rows at the top of a window that was cleared with Ctrl+L, so those
+  # are removed instead of the command.
+  printf -v up '%*s' $((rows + BITBUDDY_ABOVE)) ''
+  printf '%s\e[%dM\e[%dB\r' "${up// /$back}" "$BITBUDDY_ABOVE" "$rows"
+  return 0
+}
+
+# Bash: find what was typed. Takes the number of the last line that Bash read.
+_bitbuddy_enter() {
+  local entry number shown='' count=$(($1 - BITBUDDY_AT))
+  [ "$BITBUDDY_ABOVE" -gt 0 ] && [ -z "$BITBUDDY_RAN" ] && [ "$count" -gt 0 ] || return 0
+  entry=$(HISTTIMEFORMAT='' builtin history 1)
+  entry=${entry#"${entry%%[![:space:]]*}"}
+  number=${entry%%[!0-9]*}
+  entry=${entry#"$number"}
+  entry=${entry#??}
+  eval 'shown=${PS1@P}'
+  # Bash joins the lines of a longer command, and leaves some commands out of the history.
+  [ "$count" -eq 1 ] && [ "$number" != "$BITBUDDY_COUNTED" ] && count=''
+  _bitbuddy_clear "$shown" "$entry" "$count"
+}
+
+# Zsh: the same when nothing ran. This hook comes before all others, as they may print something. An
+# exit code of 1 can be a typing mistake with a message below it.
+_bitbuddy_first() {
+  local code=$? shown=''
+  [ "$BITBUDDY_ABOVE" -gt 0 ] && [ -z "$BITBUDDY_RAN" ] && [ "$code" -ne 1 ] && [ "$HISTCMD" = "$BITBUDDY_COUNTED" ] || return 0
+  typeset -f precmd >/dev/null && return 0
+  eval 'shown=${(%%)PS1}'
+  _bitbuddy_clear "$shown" '' 2>/dev/null
+}
+
+# Whether nothing else prints between the buddy and the prompt.
+_bitbuddy_certain() {
+  local name after=''
+  [ -n "${COLUMNS:-}" ] && [ -n "${LINES:-}" ] || return 1
+  if [ -n "${ZSH_VERSION:-}" ]; then
+    eval '[ "${#jobstates[@]}" -eq 0 ]' || return 1
+    for name in "${precmd_functions[@]}"; do
+      case $name in
+        _bitbuddy_precmd) after=1 ;;
+        # VS Code adds silent ones.
+        __vsc_*) ;;
+        *) [ -z "$after" ] || return 1 ;;
+      esac
+    done
+    return 0
+  fi
+  [ -n "$BITBUDDY_PS0" ] || return 1
+  case ${PS0:-} in *"$BITBUDDY_PS0"*) ;; *) return 1 ;; esac
+  case ${PROMPT_COMMAND[${#PROMPT_COMMAND[@]} - 1]} in *'_bitbuddy_prompt && :'|__vsc_prompt_cmd*) ;; *) return 1 ;; esac
+  [ -z "$(jobs -p)" ]
 }
 
 # Zsh hands over the command line just before running it.
 _bitbuddy_preexec() {
+  local shown=''
+  if [ -n "$1" ] && [ "$BITBUDDY_ABOVE" -gt 0 ]; then
+    eval 'shown=${(%%)PS1}'
+    _bitbuddy_clear "$shown" "${1%$'\n'}" 2>/dev/null
+  fi
   BITBUDDY_RAN=1
   BITBUDDY_LINE=${3:-$1}
   BITBUDDY_BEGAN=$SECONDS
@@ -486,6 +625,7 @@ _bitbuddy_history() {
   entry=$(HISTTIMEFORMAT='%s ' builtin history 1 2>/dev/null)
   entry=${entry#"${entry%%[![:space:]]*}"}
   number=${entry%%[[:space:]]*}
+  BITBUDDY_COUNTED=${number%%[!0-9]*}
   entry=${entry#"$number"}
   entry=${entry#"${entry%%[![:space:]]*}"}
   stamp=${entry%%[[:space:]]*}
@@ -665,6 +805,7 @@ _bitbuddy_play() {
     done >&3
   ) || :; } 3>&1
   printf '\n'
+  BITBUDDY_ABOVE=$total
 }
 
 # On a Mac, its old Bash sometimes prints "child setpgid: Operation not permitted" while it starts a
@@ -674,7 +815,7 @@ _bitbuddy_prompt() { _bitbuddy_show 2>/dev/null; }
 _bitbuddy_show() {
   [ -n "${ZSH_VERSION:-}" ] && emulate -L ksh
   local IFS=$' \t\n'
-  local care=$BITBUDDY_CARE fresh='' kind='' commit=0 passed=0 fixed=0 took=0 now began message pose track mood xp entry info brief away=1800
+  local care=$BITBUDDY_CARE fresh='' kind='' commit=0 passed=0 fixed=0 took=0 now began message pose track mood xp entry info brief text away=1800
   BITBUDDY_CARE=''
   [ -n "${BASH_VERSION:-}" ] && _bitbuddy_history
   # 146 and 148 mean a command was paused with Ctrl+Z, not that it finished.
@@ -761,8 +902,14 @@ _bitbuddy_show() {
     info=${info#"$BITBUDDY_NAME  "}
     entry=''
     [ -n "$BITBUDDY_COLORS" ] && entry=$'\e[0m'
-    printf '%s\n' "$BITBUDDY_TINT$pose  $BITBUDDY_NAME${message:+ > $message}  [$info]$entry"
+    text="$pose  $BITBUDDY_NAME${message:+ > $message}  [$info]"
+    printf '%s\n' "$BITBUDDY_TINT$text$entry"
+    BITBUDDY_ABOVE=0
+    [ -n "$BITBUDDY_COLORS" ] && [ $((${#text} - ${#BITBUDDY_NAME} + BITBUDDY_NAME_WIDTH)) -lt "${COLUMNS:-0}" ] && BITBUDDY_ABOVE=1
   fi
+  _bitbuddy_certain || BITBUDDY_ABOVE=0
+  BITBUDDY_ACROSS=${COLUMNS:-0}
+  [ -n "${ZSH_VERSION:-}" ] && BITBUDDY_COUNTED=$HISTCMD
   return "$BITBUDDY_EXIT"
 }
 
@@ -867,7 +1014,7 @@ _bitbuddy_listed() {
 _bitbuddy_stop() {
   local name
   if [ -n "${ZSH_VERSION:-}" ]; then
-    eval 'precmd_functions=("${(@)precmd_functions:#_bitbuddy_precmd}"); preexec_functions=("${(@)preexec_functions:#_bitbuddy_preexec}")'
+    eval 'precmd_functions=("${(@)precmd_functions:#_bitbuddy_precmd}"); precmd_functions=("${(@)precmd_functions:#_bitbuddy_first}"); preexec_functions=("${(@)preexec_functions:#_bitbuddy_preexec}")'
   else
     [ -n "$BITBUDDY_PS0" ] && PS0=${PS0//"$BITBUDDY_PS0"/}
     if _bitbuddy_listed; then
@@ -883,12 +1030,12 @@ _bitbuddy_stop() {
       [ "$PROMPT_COMMAND" = '_bitbuddy_prompt && :' ] && unset PROMPT_COMMAND
     fi
   fi
-  for name in now load claim release lock save reached change compare classify before preexec precmd history clock convert pick wrap play prompt show startup edit install uninstall listed care start; do
+  for name in now load claim release lock save reached change compare classify before rows clear enter first certain preexec precmd history clock convert pick wrap play prompt show startup edit install uninstall listed care start; do
     unset -f "_bitbuddy_$name"
   done
   for name in VERSION ID NAME NAME_WIDTH POSES MESSAGES SAYS CHOICES SAID SAYING DICE RGB TRACKS FIRST COUNT WIDTH ROWS DELAYS SHOWN LEFT UP SIDE LIFT FRAMES PALETTE IMPORTED COUNTS UNSAVED_COUNTS BASE_COUNTS \
     BADGES BADGE_KEYS BADGE_GOALS BADGE_EARNED BASE_XP ENERGY JOY UPDATED ACTIVE STEPS EARNED UNSAVED_STEPS UNSAVED_XP PREVIOUS LEDGER FOLDER FILE \
-    COUNTS_FILE SOURCE STREAK REACTION STARTED GREETED TESTS_FAILED CARE NEW_BADGES REACHED RESULT NOW EXIT PIPEFAIL LINE LAST WORD RAN BEGAN MARK PS0 COLORS TINT LINES CONVERTED; do
+    COUNTS_FILE SOURCE STREAK REACTION STARTED GREETED TESTS_FAILED CARE NEW_BADGES REACHED RESULT NOW EXIT PIPEFAIL LINE LAST WORD RAN BEGAN MARK PS0 ABOVE ACROSS AT READ COUNTED COLORS TINT LINES CONVERTED; do
     unset "BITBUDDY_$name"
   done
   unset -f buddy _bitbuddy_stop
@@ -945,13 +1092,13 @@ _bitbuddy_start() {
   esac
   if [ -n "${ZSH_VERSION:-}" ]; then
     zmodload zsh/datetime 2>/dev/null
-    precmd_functions+=(_bitbuddy_precmd)
+    precmd_functions=(_bitbuddy_first "${precmd_functions[@]}" _bitbuddy_precmd)
     preexec_functions+=(_bitbuddy_preexec)
   else
     # Bash 4.4 added PS0, which is read just before each command runs.
     if [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -ge 4 ]; }; then
       if shopt -q promptvars; then
-        BITBUDDY_PS0='${BITBUDDY_MARK:$((BITBUDDY_BEGAN=SECONDS,BITBUDDY_RAN=1,0)):0}'
+        BITBUDDY_PS0='${BITBUDDY_MARK:$((BITBUDDY_READ=LINENO,0)):0}$(_bitbuddy_enter "$BITBUDDY_READ" 2>/dev/null)${BITBUDDY_MARK:$((BITBUDDY_BEGAN=SECONDS,BITBUDDY_RAN=1,0)):0}'
         PS0="${PS0:-}$BITBUDDY_PS0"
       fi
     fi

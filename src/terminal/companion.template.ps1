@@ -228,6 +228,8 @@ ${promptTracks(encoded)}
 
     function global:Stop-BitBuddy {
         $function:global:prompt = $global:BitBuddySessionV3.Original
+        $typing = $global:BitBuddySessionV3.Typing
+        if ($typing -and "$function:PSConsoleHostReadLine" -ceq "$($typing.New)") { $function:global:PSConsoleHostReadLine = $typing.Old }
         $global:BitBuddySessionV3.Lock.Dispose()
         Remove-Variable -Name BitBuddySessionV3 -Scope Global
         Remove-Item Function:Invoke-BuddyCare, Function:Get-BuddyProgress, Function:Install-BitBuddy, Function:Uninstall-BitBuddy
@@ -336,6 +338,40 @@ ${promptTracks(encoded)}
         $buddy.Saying = $buddy.Messages[$buddy.Says[$kind] + $pick]
     }
 
+    # Only one buddy stays on screen: the old one goes when a line is entered. Looks for it on the
+    # screen, and changes nothing if it is not there, as after clearing or resizing the window.
+    $global:BitBuddySessionV3.Clear = {
+        $buddy = $global:BitBuddySessionV3
+        $rows = $buddy.Above
+        $buddy.Above = 0
+        $raw = $Host.UI.RawUI
+        $width = $raw.BufferSize.Width
+        if (!$rows -or $buddy.Across -ne $width) { return }
+        $cursor = $raw.CursorPosition.Y
+        for ($y = $cursor - 1; $y -ge $raw.WindowPosition.Y + $rows - 1; $y--) {
+            $cells = $raw.GetBufferContents((New-Object Management.Automation.Host.Rectangle 0, $y, ($width - 1), $y))
+            if (!(-join $(foreach ($cell in $cells) { $cell.Character })).Contains($buddy.Mark)) { continue }
+            $below = $cursor - $y - 1
+            $esc = [string][char]27
+            $down = if ($below) { "$esc[" + $below + 'B' } else { '' }
+            Write-Host -NoNewline ("$esc[" + ($below + $rows) + "A$esc[" + $rows + 'M' + $down + [char]13)
+            return
+        }
+    }
+
+    # PowerShell calls this function to read each line.
+    $global:BitBuddySessionV3.Watch = {
+        $old = $function:PSConsoleHostReadLine
+        if (!$old) { return }
+        $new = {
+            $line = & $old
+            if ($global:BitBuddySessionV3) { try { & $global:BitBuddySessionV3.Clear } catch { } }
+            $line
+        }.GetNewClosure()
+        $global:BitBuddySessionV3.Typing = @{ Old = $old; New = $new }
+        $function:global:PSConsoleHostReadLine = $new
+    }
+
     # Draw the buddy at the right edge with a speech bubble beside it. Without a message there is no
     # bubble. Returns false if it does not fit.
     $global:BitBuddySessionV3.Play = {
@@ -402,6 +438,8 @@ ${promptTracks(encoded)}
             }
         }
         Write-Host ''
+        $buddy.Above = $total
+        $buddy.Mark = $Info.Substring($buddy.Name.Length)
         $true
     }
 
@@ -412,6 +450,9 @@ ${promptTracks(encoded)}
         $last = Get-History -Count 1
         $careMessage = $buddy.CareMessage
         $buddy.CareMessage = ''
+        if (!$buddy.Typing) { & $buddy.Watch }
+        $buddy.Above = 0
+        $buddy.Across = $Host.UI.RawUI.BufferSize.Width
         $newCommand = !$careMessage -and $buddy.Started -and $null -ne $last -and $last.Id -ne $buddy.LastId
         $away = 30 * 60000
         if ($newCommand) {
@@ -483,6 +524,10 @@ ${promptTracks(encoded)}
         if ($message) { $line += ' > ' + $message }
         $line += '  [' + $brief.Substring($buddy.Name.Length + 2) + $info + ']'
         if ($Host.UI.SupportsVirtualTerminal) {
+            if ($line.Length + $buddy.NameWidth - $buddy.Name.Length -lt $buddy.Across) {
+                $buddy.Above = 1
+                $buddy.Mark = '  [' + $brief.Substring($buddy.Name.Length + 2) + $info + ']'
+            }
             $esc = [char]27
             $line = "$esc[38;2;${rgb}m" + $line + "$esc[0m"
         }
