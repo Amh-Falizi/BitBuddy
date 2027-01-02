@@ -89,7 +89,7 @@ SOFTWARE.
 <button id="petBuddy" data-icon="heart" style="--fill:#ff8fb2">Pet</button>
 <button id="playBuddy" data-icon="ball" style="--fill:#87e4ca">Play</button>
 </div>
-<div id="careNote"><span id="careFeedback" role="status"></span><button id="openBadges">Achievements</button><button id="fromTerminal">Import XP</button></div>
+<div id="careNote"><span id="careFeedback" role="status"></span><button id="openBadges">Achievements</button><button class="btn" id="fromTerminal" data-icon="download" title="Add the XP your buddy earned in the terminal">Import XP</button></div>
 </div>
 <div class="playbar">
 <button id="pause" aria-label="Pause"></button>
@@ -165,7 +165,7 @@ SOFTWARE.
 <dialog id="transfer">
 <div class="row"><h2>Import terminal progress</h2><button id="cancelTransfer" aria-label="Close" data-icon="close"></button></div>
 <p>Run <code>Get-BuddyProgress</code> in PowerShell, or <code>buddy progress</code> in Bash or Zsh, and paste the code here. One code covers every session since your last import.</p>
-<input id="progressCode" aria-label="Progress code" placeholder="BB7:…" autocomplete="off">
+<input id="progressCode" aria-label="Progress code" placeholder="BB9:…" autocomplete="off">
 <div id="transferMessage" role="status"></div>
 <button class="btn primary" id="importProgress">Import progress</button>
 </dialog>

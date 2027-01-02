@@ -141,7 +141,11 @@ progress::-moz-progress-bar{background:var(--fill)}
 :root:not(.dark) #actions svg,:root:not(.dark) #meters progress{filter:brightness(.8) saturate(1.4)}
 #careNote{display:flex;align-items:center;gap:14px;margin-top:10px;font-size:13px;color:var(--soft)}
 #careFeedback{flex:1}
-#openBadges,#fromTerminal{min-height:32px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+#openBadges{min-height:32px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+#fromTerminal{border-color:var(--orange);background:color-mix(in srgb,var(--orange) 14%,var(--panel));color:var(--ink)}
+#fromTerminal:hover{background:color-mix(in srgb,var(--orange) 28%,var(--panel))}
+#fromTerminal svg{width:18px;color:var(--orange)}
+:root:not(.dark) #fromTerminal svg{filter:brightness(.8) saturate(1.4)}
 
 /* Options */
 .editor{min-width:0;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
@@ -456,7 +460,7 @@ document.documentElement.classList.toggle('dark',preference ? preference==='dark
 <button id="petBuddy" data-icon="heart" style="--fill:#ff8fb2">Pet</button>
 <button id="playBuddy" data-icon="ball" style="--fill:#87e4ca">Play</button>
 </div>
-<div id="careNote"><span id="careFeedback" role="status"></span><button id="openBadges">Achievements</button><button id="fromTerminal">Import XP</button></div>
+<div id="careNote"><span id="careFeedback" role="status"></span><button id="openBadges">Achievements</button><button class="btn" id="fromTerminal" data-icon="download" title="Add the XP your buddy earned in the terminal">Import XP</button></div>
 </div>
 <div class="playbar">
 <button id="pause" aria-label="Pause"></button>
@@ -532,7 +536,7 @@ document.documentElement.classList.toggle('dark',preference ? preference==='dark
 <dialog id="transfer">
 <div class="row"><h2>Import terminal progress</h2><button id="cancelTransfer" aria-label="Close" data-icon="close"></button></div>
 <p>Run <code>Get-BuddyProgress</code> in PowerShell, or <code>buddy progress</code> in Bash or Zsh, and paste the code here. One code covers every session since your last import.</p>
-<input id="progressCode" aria-label="Progress code" placeholder="BB7:…" autocomplete="off">
+<input id="progressCode" aria-label="Progress code" placeholder="BB9:…" autocomplete="off">
 <div id="transferMessage" role="status"></div>
 <button class="btn primary" id="importProgress">Import progress</button>
 </dialog>

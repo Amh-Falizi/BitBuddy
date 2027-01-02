@@ -97,7 +97,11 @@ progress::-moz-progress-bar{background:var(--fill)}
 :root:not(.dark) #actions svg,:root:not(.dark) #meters progress{filter:brightness(.8) saturate(1.4)}
 #careNote{display:flex;align-items:center;gap:14px;margin-top:10px;font-size:13px;color:var(--soft)}
 #careFeedback{flex:1}
-#openBadges,#fromTerminal{min-height:32px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+#openBadges{min-height:32px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+#fromTerminal{border-color:var(--orange);background:color-mix(in srgb,var(--orange) 14%,var(--panel));color:var(--ink)}
+#fromTerminal:hover{background:color-mix(in srgb,var(--orange) 28%,var(--panel))}
+#fromTerminal svg{width:18px;color:var(--orange)}
+:root:not(.dark) #fromTerminal svg{filter:brightness(.8) saturate(1.4)}
 
 /* Options */
 .editor{min-width:0;padding:14px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
